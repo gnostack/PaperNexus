@@ -38,6 +38,7 @@
        and the theme's window background on its own. -->
   <ItemGroup>
     <PackageReference Include="Avalonia.Android" Version="12.2.2" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="11.0.1" />
   </ItemGroup>
 
   <ItemGroup>
