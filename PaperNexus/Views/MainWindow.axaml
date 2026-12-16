@@ -198,34 +198,37 @@
                                                     BorderBrush="#383838"
                                                     BorderThickness="1">
                                                 <Grid RowDefinitions="Auto,Auto">
-                                                    <!-- Image fills full width; height auto-sizes from aspect ratio, capped at 280px -->
-                                                    <Grid Grid.Row="0" MaxHeight="280" ClipToBounds="True">
-                                                        <Border Background="#2A2A2A"
-                                                                IsVisible="{Binding Thumbnail, Converter={x:Static ObjectConverters.IsNull}}">
-                                                            <PathIcon Data="M21 19V5C21 3.9 20.1 3 19 3H5C3.9 3 3 3.9 3 5V19C3 20.1 3.9 21 5 21H19C20.1 21 21 20.1 21 19ZM8.5 13.5L11 16.51L14.5 12L19 18H5L8.5 13.5Z"
-                                                                      Width="28" Height="28" Opacity="0.2"
-                                                                      MinWidth="80" MinHeight="60"/>
-                                                        </Border>
-                                                        <Image Source="{Binding Thumbnail}"
-                                                               Stretch="Uniform"
-                                                               HorizontalAlignment="Center"
-                                                               IsVisible="{Binding Thumbnail, Converter={x:Static ObjectConverters.IsNotNull}}"/>
-                                                        <!-- Buttons: Set as current, Remove from favorites -->
-                                                        <StackPanel HorizontalAlignment="Left" VerticalAlignment="Bottom"
-                                                                    Spacing="4" Margin="6,0,0,6">
-                                                            <Button Command="{Binding SetAsCurrentCommand}"
-                                                                    Padding="6" ToolTip.Tip="Set as current wallpaper"
-                                                                    HorizontalContentAlignment="Center">
-                                                                <PathIcon Data="M8 5V19L19 12Z" Width="14" Height="14"/>
-                                                            </Button>
-                                                            <Button Command="{Binding ToggleFavoriteCommand}"
-                                                                    Padding="6" ToolTip.Tip="Remove from favorites"
-                                                                    HorizontalContentAlignment="Center">
-                                                                <PathIcon Data="M19 6.41L17.59 5L12 10.59L6.41 5L5 6.41L10.59 12L5 17.59L6.41 19L12 13.41L17.59 19L19 17.59L13.41 12Z"
-                                                                          Width="14" Height="14"/>
-                                                            </Button>
-                                                        </StackPanel>
-                                                    </Grid>
+                                                    <!-- The picture in a 16:9 box as wide as the card, at most 280px tall: every card is
+                                                         the same height before and after its thumbnail loads, so the list keeps its place -->
+                                                    <v:PictureFrame Grid.Row="0" MaxHeight="280" ClipToBounds="True">
+                                                        <Grid>
+                                                            <Border Background="#2A2A2A"
+                                                                    IsVisible="{Binding Thumbnail, Converter={x:Static ObjectConverters.IsNull}}">
+                                                                <PathIcon Data="M21 19V5C21 3.9 20.1 3 19 3H5C3.9 3 3 3.9 3 5V19C3 20.1 3.9 21 5 21H19C20.1 21 21 20.1 21 19ZM8.5 13.5L11 16.51L14.5 12L19 18H5L8.5 13.5Z"
+                                                                          Width="28" Height="28" Opacity="0.2"
+                                                                          MinWidth="80" MinHeight="60"/>
+                                                            </Border>
+                                                            <Image Source="{Binding Thumbnail}"
+                                                                   Stretch="Uniform"
+                                                                   HorizontalAlignment="Center"
+                                                                   IsVisible="{Binding Thumbnail, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                                                            <!-- Buttons: Set as current, Remove from favorites -->
+                                                            <StackPanel HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                                                                        Spacing="4" Margin="6,0,0,6">
+                                                                <Button Command="{Binding SetAsCurrentCommand}"
+                                                                        Padding="6" ToolTip.Tip="Set as current wallpaper"
+                                                                        HorizontalContentAlignment="Center">
+                                                                    <PathIcon Data="M8 5V19L19 12Z" Width="14" Height="14"/>
+                                                                </Button>
+                                                                <Button Command="{Binding ToggleFavoriteCommand}"
+                                                                        Padding="6" ToolTip.Tip="Remove from favorites"
+                                                                        HorizontalContentAlignment="Center">
+                                                                    <PathIcon Data="M19 6.41L17.59 5L12 10.59L6.41 5L5 6.41L10.59 12L5 17.59L6.41 19L12 13.41L17.59 19L19 17.59L13.41 12Z"
+                                                                              Width="14" Height="14"/>
+                                                                </Button>
+                                                            </StackPanel>
+                                                        </Grid>
+                                                    </v:PictureFrame>
                                                     <!-- Title -->
                                                     <TextBlock Grid.Row="1"
                                                                Text="{Binding DisplayName}"
@@ -281,54 +284,57 @@
                                                     BorderBrush="#383838"
                                                     BorderThickness="1">
                                                 <Grid RowDefinitions="Auto,Auto">
-                                                    <!-- Image fills full width; height auto-sizes from aspect ratio, capped at 280px -->
-                                                    <Grid Grid.Row="0" MaxHeight="280" ClipToBounds="True">
-                                                        <Border Background="#2A2A2A"
-                                                                IsVisible="{Binding Thumbnail, Converter={x:Static ObjectConverters.IsNull}}">
-                                                            <PathIcon Data="M21 19V5C21 3.9 20.1 3 19 3H5C3.9 3 3 3.9 3 5V19C3 20.1 3.9 21 5 21H19C20.1 21 21 20.1 21 19ZM8.5 13.5L11 16.51L14.5 12L19 18H5L8.5 13.5Z"
-                                                                      Width="28" Height="28" Opacity="0.2"
-                                                                      MinWidth="80" MinHeight="60"/>
-                                                        </Border>
-                                                        <Image Source="{Binding Thumbnail}"
-                                                               Stretch="Uniform"
-                                                               HorizontalAlignment="Center"
-                                                               IsVisible="{Binding Thumbnail, Converter={x:Static ObjectConverters.IsNotNull}}"/>
-                                                        <Border Background="#AA660000" IsVisible="{Binding IsBanned}"/>
-                                                        <!-- Left buttons: Set as current, Toggle favorite -->
-                                                        <StackPanel HorizontalAlignment="Left" VerticalAlignment="Bottom"
-                                                                    Spacing="4" Margin="6,0,0,6">
-                                                            <Button Command="{Binding SetAsCurrentCommand}"
-                                                                    Padding="6" ToolTip.Tip="Set as current wallpaper"
-                                                                    HorizontalContentAlignment="Center">
-                                                                <PathIcon Data="M8 5V19L19 12Z" Width="14" Height="14"/>
-                                                            </Button>
-                                                            <Button Command="{Binding ToggleFavoriteCommand}"
-                                                                    Padding="6" ToolTip.Tip="Toggle favorite"
-                                                                    HorizontalContentAlignment="Center">
-                                                                <PathIcon Data="M12 21.35L10.55 20.03C5.4 15.36 2 12.28 2 8.5C2 5.42 4.42 3 7.5 3C9.24 3 10.91 3.81 12 5.09C13.09 3.81 14.76 3 16.5 3C19.58 3 22 5.42 22 8.5C22 12.28 18.6 15.36 13.45 20.03L12 21.35Z"
-                                                                          Width="14" Height="14"
-                                                                          Foreground="{Binding IsFavorite, Converter={StaticResource FavoriteColorConverter}}"/>
-                                                            </Button>
-                                                        </StackPanel>
-                                                        <!-- Right buttons: Toggle ban, Delete -->
-                                                        <StackPanel HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                                                                    Spacing="4" Margin="0,0,6,6">
-                                                            <Button Command="{Binding ToggleBanCommand}"
-                                                                    Padding="6" ToolTip.Tip="Ban/unban from rotation"
-                                                                    HorizontalContentAlignment="Center">
-                                                                <PathIcon Data="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.42 0-8-3.58-8-8 0-1.85.63-3.55 1.69-4.9L16.9 18.31C15.55 19.37 13.85 20 12 20zm6.31-3.1L7.1 5.69C8.45 4.63 10.15 4 12 4c4.42 0 8 3.58 8 8 0 1.85-.63 3.55-1.69 4.9z"
-                                                                          Width="14" Height="14"
-                                                                          Foreground="{Binding IsBanned, Converter={StaticResource BanColorConverter}}"/>
-                                                            </Button>
-                                                            <Button Command="{Binding DeleteCommand}"
-                                                                    Padding="6" ToolTip.Tip="Delete from disk"
-                                                                    HorizontalContentAlignment="Center">
-                                                                <PathIcon Data="M9 3H15L16 4H20V6H4V4H8L9 3ZM5 7H19L18.1 20.1C18 21.2 17.1 22 16 22H8C6.9 22 6 21.2 5.9 20.1L5 7Z"
-                                                                          Width="14" Height="14"
-                                                                          Foreground="#E06C75"/>
-                                                            </Button>
-                                                        </StackPanel>
-                                                    </Grid>
+                                                    <!-- The picture in a 16:9 box as wide as the card, at most 280px tall: every card is
+                                                         the same height before and after its thumbnail loads, so the list keeps its place -->
+                                                    <v:PictureFrame Grid.Row="0" MaxHeight="280" ClipToBounds="True">
+                                                        <Grid>
+                                                            <Border Background="#2A2A2A"
+                                                                    IsVisible="{Binding Thumbnail, Converter={x:Static ObjectConverters.IsNull}}">
+                                                                <PathIcon Data="M21 19V5C21 3.9 20.1 3 19 3H5C3.9 3 3 3.9 3 5V19C3 20.1 3.9 21 5 21H19C20.1 21 21 20.1 21 19ZM8.5 13.5L11 16.51L14.5 12L19 18H5L8.5 13.5Z"
+                                                                          Width="28" Height="28" Opacity="0.2"
+                                                                          MinWidth="80" MinHeight="60"/>
+                                                            </Border>
+                                                            <Image Source="{Binding Thumbnail}"
+                                                                   Stretch="Uniform"
+                                                                   HorizontalAlignment="Center"
+                                                                   IsVisible="{Binding Thumbnail, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                                                            <Border Background="#AA660000" IsVisible="{Binding IsBanned}"/>
+                                                            <!-- Left buttons: Set as current, Toggle favorite -->
+                                                            <StackPanel HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                                                                        Spacing="4" Margin="6,0,0,6">
+                                                                <Button Command="{Binding SetAsCurrentCommand}"
+                                                                        Padding="6" ToolTip.Tip="Set as current wallpaper"
+                                                                        HorizontalContentAlignment="Center">
+                                                                    <PathIcon Data="M8 5V19L19 12Z" Width="14" Height="14"/>
+                                                                </Button>
+                                                                <Button Command="{Binding ToggleFavoriteCommand}"
+                                                                        Padding="6" ToolTip.Tip="Toggle favorite"
+                                                                        HorizontalContentAlignment="Center">
+                                                                    <PathIcon Data="M12 21.35L10.55 20.03C5.4 15.36 2 12.28 2 8.5C2 5.42 4.42 3 7.5 3C9.24 3 10.91 3.81 12 5.09C13.09 3.81 14.76 3 16.5 3C19.58 3 22 5.42 22 8.5C22 12.28 18.6 15.36 13.45 20.03L12 21.35Z"
+                                                                              Width="14" Height="14"
+                                                                              Foreground="{Binding IsFavorite, Converter={StaticResource FavoriteColorConverter}}"/>
+                                                                </Button>
+                                                            </StackPanel>
+                                                            <!-- Right buttons: Toggle ban, Delete -->
+                                                            <StackPanel HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                                                        Spacing="4" Margin="0,0,6,6">
+                                                                <Button Command="{Binding ToggleBanCommand}"
+                                                                        Padding="6" ToolTip.Tip="Ban/unban from rotation"
+                                                                        HorizontalContentAlignment="Center">
+                                                                    <PathIcon Data="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.42 0-8-3.58-8-8 0-1.85.63-3.55 1.69-4.9L16.9 18.31C15.55 19.37 13.85 20 12 20zm6.31-3.1L7.1 5.69C8.45 4.63 10.15 4 12 4c4.42 0 8 3.58 8 8 0 1.85-.63 3.55-1.69 4.9z"
+                                                                              Width="14" Height="14"
+                                                                              Foreground="{Binding IsBanned, Converter={StaticResource BanColorConverter}}"/>
+                                                                </Button>
+                                                                <Button Command="{Binding DeleteCommand}"
+                                                                        Padding="6" ToolTip.Tip="Delete from disk"
+                                                                        HorizontalContentAlignment="Center">
+                                                                    <PathIcon Data="M9 3H15L16 4H20V6H4V4H8L9 3ZM5 7H19L18.1 20.1C18 21.2 17.1 22 16 22H8C6.9 22 6 21.2 5.9 20.1L5 7Z"
+                                                                              Width="14" Height="14"
+                                                                              Foreground="#E06C75"/>
+                                                                </Button>
+                                                            </StackPanel>
+                                                        </Grid>
+                                                    </v:PictureFrame>
                                                     <!-- Title -->
                                                     <TextBlock Grid.Row="1"
                                                                Text="{Binding DisplayName}"
