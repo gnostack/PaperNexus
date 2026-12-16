@@ -18,3 +18,8 @@ updates:
       # SkiaSharp.NativeAssets.Linux at 3.119.4, and a newer managed SkiaSharp would run
       # against that older native library on Linux. Update it together with Avalonia.
       - dependency-name: "SkiaSharp"
+      # The Microsoft.Extensions libraries ship in step with the .NET runtime: their major
+      # version is the .NET version they belong to. They stay on the major the app's target
+      # framework uses (net10.0); move them when the target framework moves.
+      - dependency-name: "Microsoft.Extensions.*"
+        update-types: ["version-update:semver-major"]
