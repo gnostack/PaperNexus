@@ -27,7 +27,7 @@
 
   <!-- Only the desktop platform package; every other package arrives through PaperNexus.Shared. -->
   <ItemGroup>
-    <PackageReference Include="Avalonia.Desktop" Version="12.1.1" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
   </ItemGroup>
 
   <ItemGroup>

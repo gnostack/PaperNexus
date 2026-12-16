@@ -23,9 +23,9 @@
   <!-- Every package either host needs is declared here once; a host gets them through its
        project reference and adds only its own platform package (Avalonia.Desktop). -->
   <ItemGroup>
-    <PackageReference Include="Avalonia" Version="12.1.1" />
-    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.1" />
-    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.1.1" />
+    <PackageReference Include="Avalonia" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.2" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="CronExpressionDescriptor" Version="2.51.0" />
     <PackageReference Include="Cronos" Version="0.13.0" />

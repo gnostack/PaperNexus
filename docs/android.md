@@ -11,7 +11,7 @@ project and its logic and view models in the shared project.
 | --- | --- |
 | `MainApplication.cs` | The Android application object (`[Application]`, deriving `AvaloniaAndroidApplication<App>`). Sets the label, the launcher icon (`@mipmap/icon`) and the theme (`@style/PaperNexusTheme`), and adds the Inter font as the desktop does. It is the phone's composition root: `OnCreate` builds the service container and starts it before Avalonia creates `App`. |
 | `MainActivity.cs` | The launcher activity (`AvaloniaMainActivity`). Shows the view `App` supplies. Its `[Activity]` attribute only fixes its Java name, `com.gnostack.papernexus.MainActivity`; the activity is declared in `AndroidManifest.xml`. It tells `AndroidExactTimingPermission` when it resumes, pauses and ends, so turning Exact timing on can read the answer from the phone's "Alarms & reminders" screen, and joins `StoppedLayoutRepair` to Avalonia's drawing surface. |
-| `StoppedLayoutRepair.cs` | Lays the whole screen out again when its drawing surface comes back after the activity was stopped: a repair for Avalonia 12.1.1 (see "The screen after a return"). |
+| `StoppedLayoutRepair.cs` | Lays the whole screen out again when its drawing surface comes back after the activity was stopped: a repair for Avalonia 12.1.1, still needed with 12.2.2 (see "The screen after a return"). |
 | `AndroidManifest.xml` | The hand-written part of the manifest: the activity, its launcher intent filter, the configuration changes it handles itself (see "Keeping the screen") and the long-press entries' file; and `ShortcutActivity` (see "Long-press menu"). |
 | `App.axaml(.cs)` | The phone's own Avalonia `App` (Fluent theme, dark). The desktop `App` owns the tray and the windows, so it stays in the desktop host. `OnFrameworkInitializationCompleted` sets `IActivityApplicationLifetime.MainViewFactory`, which resolves a new `MainView` from `MainApplication`'s services for each activity and puts it in a `NavigationPage` with no bar and its swipe recognizer off (see "Dragging a switch"), inside a `PageNavigationHost`, inside an `EasterEggStage` (see "Easter eggs"). |
 | `Views/MainView.axaml(.cs)` | A `TabbedPage` with five `ContentPage`s: Current, Gallery, Favorites, Sources, Settings. It receives the `CurrentWallpaperViewModel`, `GalleryViewModel`, `FavoritesViewModel`, `SourcesViewModel` and `MainScreenState` (all held for the process's lifetime) by constructor, binds the tabs to them when it reaches the screen and unbinds when it leaves, returns to the tab shown last, and tells Gallery, Favorites and Sources to list their contents the first time their tab is chosen. It also opens and closes the Sources tab's form (see "Sources"), receives the `SettingsViewModel` and reads the settings the first time the Settings tab is chosen (see "Settings"), and passes Android's back to the Settings tab. |
@@ -233,29 +233,37 @@ Measured on the Android 16 emulator (1080x2400, the on-screen keyboard shown):
   `InsetsManager.SafeAreaChanged`, so the page follows both.
 - The keyboard's Next key moves to the next field; the schedule shows Done.
 
-### Text input options in Avalonia 12.1.1
+### Text input options in Avalonia 12.2.2
 
-Measured with `adb shell dumpsys input_method` (the focused field's `inputType`), so they need
-not be measured again until Avalonia changes:
+Measured on Android 16 and Android 12 with `adb shell dumpsys input_method` (the focused field's
+`inputType`) and the keyboard on screen, so they need not be measured again until Avalonia changes:
 
-- `TextInputOptions.ContentType="Url"` reaches Android as `inputType=0x10`: the URI variation
-  without the text class. The keyboard shows its ordinary layout, not the web-address one.
-- `TextInputOptions.ShowSuggestions="False"` on that same URL field is not passed on: no
-  no-suggestions flag, and the keyboard shows its suggestion strip.
+- The Name field reaches Android as `inputType=0x1` (plain text).
+- The URL field (`TextInputOptions.ContentType="Url"`, `ShowSuggestions="False"`) reaches Android
+  as `inputType=0x80011`: text class, the URI variation and the no-suggestions flag. The keyboard
+  shows its web-address layout (a `/` key beside the space bar) with no suggestion strip.
 - The two JPath fields and the schedule (`ShowSuggestions="False"`, `AutoCapitalization="False"`)
-  reach Android as `inputType=0x80081`: text class, no-suggestions flag, and the password
-  variation (`0x80`). The text stays visible in the field, but the keyboard treats it as a
-  password field (no suggestion strip, nothing learned).
-- `TextInputOptions.ContentType="Number"` reaches Android as `inputType=0x2` (the number keypad);
-  `"Digits"` reaches it as `0x3`, the phone keypad. The Settings tab's number boxes use Number.
-- The emulator reports a hardware keyboard, so Android shows no on-screen keyboard until
-  `adb shell settings put secure show_ime_with_hard_keyboard 1`; set it back to `0` afterwards,
-  and power the emulator off with `adb shell reboot -p` rather than `adb emu kill`: a kill right
-  after the change lost it once, and the next boot read `1` again.
+  reach Android as `inputType=0x80001` (the schedule read on Android 16 only): text class and
+  the no-suggestions flag, no longer the password variation. The keyboard shows its ordinary layout with an empty strip above the keys
+  (only the microphone in it).
+- `TextInputOptions.ContentType="Number"` reaches Android as `inputType=0x3002`: the number class
+  with the signed and decimal flags. The keypad now has a minus key, a comma and a period. The
+  Settings tab's number boxes use Number and take whole numbers only: typing `2.5` in Retention
+  Period showed `3` once the field was left, and typing `-5` left the box empty.
+- `"Digits"` maps to the phone keypad (`0x3`) in Avalonia's source; nothing in the app uses it.
+
+With Avalonia 12.1.1 the URL field was `0x10` (ordinary layout, suggestion strip shown), the JPath
+fields and the schedule `0x80081` (the password variation: no strip, nothing learned), and Number
+`0x2` (digits only).
+
+The emulator reports a hardware keyboard, so Android shows no on-screen keyboard until
+`adb shell settings put secure show_ime_with_hard_keyboard 1`; set it back to `0` afterwards,
+and power the emulator off with `adb shell reboot -p` rather than `adb emu kill`: a kill right
+after the change lost it once, and the next boot read `1` again.
 
 ### Dragging a switch
 
-`NavigationPage` (Avalonia 12.1.1) adds a horizontal `SwipeGestureRecognizer` in its constructor
+`NavigationPage` (Avalonia 12.1.1; unchanged in 12.2.2, as is `SwipeGestureRecognizer`) adds a horizontal `SwipeGestureRecognizer` in its constructor
 for its swipe back. Once a finger moves sideways by more than half a tap anywhere on the page, the
 recognizer captures the pointer, and the touch device then sends the moves and the lift only to
 it. A `ToggleSwitch` being dragged never hears the finger lift: its knob stops where the capture
@@ -267,7 +275,9 @@ drag on a Sources row switch left the knob halfway, with `IsGestureEnabled = fal
 navigation page's `GestureRecognizers`), which the app can afford: it pushes no page a swipe
 could go back from (the Sources form is modal). Measured after: a drag turned the Settings
 switches (Prioritize Favorites, Enabled, Debug mode, which then asks question 1 and stays off)
-and a Sources row switch on and off, also when the finger ran past the switch's end.
+and a Sources row switch on and off, also when the finger ran past the switch's end. Measured
+again with Avalonia 12.2.2 on Android 16 and Android 12: a drag turned a Sources row switch on
+and off, and so did a tap.
 
 A drag that moves more up or down than sideways in a list that can scroll still scrolls the list:
 its `ScrollGestureRecognizer` captures the pointer the same way, the value stays, and the knob is
@@ -276,7 +286,7 @@ pointer, so this stays as it is.
 
 ### Switches without words
 
-Fluent's switch template (Avalonia 12.1.1) keeps a fixed 12 dp column after the track for the
+Fluent's switch template (Avalonia 12.1.1; `ToggleSwitch.xaml` is unchanged in 12.2.2) keeps a fixed 12 dp column after the track for the
 words beside it (`<ColumnDefinition Width="12" MaxWidth="12" />`), with no property or resource to
 remove it, so a switch with no words ended 12 dp short of the pickers and number boxes. The
 `IconToggleSwitch` theme (`Views/IconToggleSwitchTheme.axaml`, merged into `App`'s resources) is
@@ -291,7 +301,10 @@ built-in look: their word already ends on the edge. **Re-check this theme agains
 
 Measured on the emulator (Debug and Release): the Settings switch tracks end at pixel column 1013,
 the pickers at 1012 and the number box at 1013; a Sources row's track is at 647 to 751 and its
-edit button starts at 794, as before. Tap and drag work on each switch.
+edit button starts at 794, as before. Tap and drag work on each switch. Measured again with
+Avalonia 12.2.2 on Android 16 and Android 12: the Debug mode, Exact timing and Prioritize
+Favorites tracks and the number box end at pixel column 1013, a Sources row's track is at 647 to
+751 and its edit button starts at 794.
 
 ## Settings
 
@@ -682,9 +695,9 @@ and the log), from the build of commit `ffd57ae`.
 | A wallpaper change while the app is open | The activity is not recreated (no `wm_on_create_called`); a font size change recreates it |
 | Gallery and Favorites | Set as current, heart, ban (red tint, "Banned from rotation."), unban, delete, remove from favorites |
 | Memory with 56 pictures (total PSS) | Debug: 206 MB at rest, 228 MB on Gallery, 271 MB peak flinging the list twice, 238 MB after leaving. Release: 159, 180, 217 and 189 MB |
-| Sources | Edit and Test (the success line, "7 image(s) found.", and each title and address), a duplicate name refused ("A source named bing daily 4k already exists."), add and save, the row switch (tap and drag), delete, Download now. Field `inputType`s as on Android 16: Name `0x1`, URL `0x10`, the JPaths `0x80081`, the schedule `0x80081` with Done |
+| Sources | Edit and Test (the success line, "7 image(s) found.", and each title and address), a duplicate name refused ("A source named bing daily 4k already exists."), add and save, the row switch (tap and drag), delete, Download now. Field `inputType`s as on Android 16: Name `0x1`, URL `0x10`, the JPaths `0x80081`, the schedule `0x80081` with Done (Avalonia 12.1.1; for 12.2.2 see "Text input options") |
 | The keyboard on the form | The buttons sit on the keyboard's top edge and the focused field stays in view; back closes the keyboard, then the form |
-| Settings | The pickers, the Minutes list (15, 20, 30), the number box (step 30, number keypad `0x2`), a 5-minute cron refused ("The phone can change the wallpaper at most every 15 minutes."), the 17 debug questions, About "v1" (the pre-Android-13 `GetPackageInfo` path), Report a bug and the GitHub page open the browser |
+| Settings | The pickers, the Minutes list (15, 20, 30), the number box (step 30, number keypad `0x2` with Avalonia 12.1.1), a 5-minute cron refused ("The phone can change the wallpaper at most every 15 minutes."), the 17 debug questions, About "v1" (the pre-Android-13 `GetPackageInfo` path), Report a bug and the GitHub page open the browser |
 | Easter eggs | Konami by swipes ("+30 LIVES GRANTED"), five version taps, Secrets "3 / 3 found" |
 | Exact timing | On with no system screen, "Settings saved."; the exact alarm and the window alarm armed (`exactAllowReason=permission`). Revoked with the app in the background: "Killing … schedule_exact_alarm revoked", only the window alarm left, and the next open showed it off with "Exact timing needs the phone's Alarms & reminders permission.". On while denied: the phone's "Alarms & reminders" screen opened; back without allowing kept it off; allowing turned it on. Granted outside the app with the switch off: the broadcast started the process and only the window alarm was armed |
 | A real background change, Exact timing off, app closed | Window alarm for 15:20; Android started the process for `SlideshowAlarmReceiver` at 15:24:28; the wallpaper id went 18 to 19; 15:40 armed next; no activity created |
@@ -726,7 +739,7 @@ and two lines, Android 12 broke 3 times of 3 and Android 16 3 times of 3.
 **Why** (measured with a diagnostic build logging the layout at each step of the activity's life):
 
 - When the activity stops, Android takes its drawing surface away. From then Avalonia 12.1.1's
-  Android view reports a size of one pixel (0.381 x 0.381 at scaling 2.625), while
+  (and 12.2.2's) Android view reports a size of one pixel (0.381 x 0.381 at scaling 2.625), while
   `TopLevel.ClientSize` keeps 411 x 914 and raises no change.
 - A change that alters the height of what is on the screen (the Current tab's title wrapping to a
   different number of lines, or a picture of another size) makes the next layout pass measure the
@@ -761,6 +774,15 @@ position on screen):
 | A real slideshow change (Exact timing, every 15 minutes), app stopped on the Current tab | laid out (00:15:00) | laid out (00:30:00) |
 | A plain leave and return, frames every 50 to 160 ms after the return | complete screen from the first frame at +101 ms, no blank or broken frame | complete screen from +106 ms, the same |
 | The repair ran | once per return, 68 ms after the restart | once per return, 33 ms after the restart |
+
+Measured again with Avalonia 12.2.2 (Release, the same alternating titles, a long-press entry
+change with the app stopped on the Current tab, five returns each). Its Android view still sets a
+one-pixel size when the surface is destroyed (`TopLevelImpl`), so the repair stays:
+
+| What | Android 12 | Android 16 |
+| --- | --- | --- |
+| Without the repair | 5 broken of 5: no picture, no tab bar, the buttons pushed right | 5 broken of 5, the same |
+| With the repair | 0 broken of 5; the buttons moved with each title's lines; the repair ran once per return | the same |
 
 ## Where the files are
 
@@ -977,6 +999,9 @@ until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2
 - Font size (recreates the activity): `adb shell settings put system font_scale 1.15`, and `1.0`
   to undo (`adb shell settings delete system font_scale` where it was never set, as on the
   Android 12 phone).
+- A long-press entry without the launcher: `ShortcutActivity` is not exported to the shell, so
+  switch adb to root first (`adb root`; the emulator images allow it), then
+  `adb shell am start -a com.gnostack.papernexus.action.NEXT_WALLPAPER -n com.gnostack.papernexus/com.gnostack.papernexus.ShortcutActivity`.
 - Shut the emulator down when finished with `adb shell reboot -p`, not `adb emu kill`: a kill can
   lose a setting changed just before it (see "Text input options").
 

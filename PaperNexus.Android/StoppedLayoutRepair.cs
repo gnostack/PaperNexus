@@ -7,7 +7,7 @@ using Avalonia.VisualTree;
 
 namespace PaperNexus;
 
-// A repair for Avalonia 12.1.1 on Android. While the activity is stopped, Android takes its drawing
+// A repair for Avalonia 12.1.1 on Android, still needed with 12.2.2. While the activity is stopped, Android takes its drawing
 // surface away and Avalonia lays the screen out against a one-pixel size whenever something on it
 // changes size; when the activity returns, Avalonia measures again at the real size but does not
 // arrange again, so the tab bar, the picture and the rest stay collapsed (issue #203, step 7; see

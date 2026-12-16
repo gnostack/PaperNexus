@@ -206,6 +206,6 @@ Drive the window through AT-SPI (`gi.require_version('Atspi', '2.0')`): find the
 - type into a text box with `Atspi.EditableText.set_text_contents(node.get_editable_text_iface(), text)`;
 - read a status or refusal line from the labels' names.
 
-Two limits: pointer clicks sent through XTest do not reach the window under GNOME on Wayland, and
-rows a list adds after the window opened are missing from the accessibility tree (Avalonia
-12.1.1), so act on rows that were there when the window opened.
+Pointer clicks sent through XTest do not reach the window under GNOME on Wayland. A source row
+added while the window is open is listed first in the accessibility tree, wherever it shows on
+screen (issue #243).
