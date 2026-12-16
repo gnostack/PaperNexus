@@ -37,7 +37,7 @@
        versions, and Android 12 is the minimum here, so the system draws it from the launcher icon
        and the theme's window background on its own. -->
   <ItemGroup>
-    <PackageReference Include="Avalonia.Android" Version="12.1.1" />
+    <PackageReference Include="Avalonia.Android" Version="12.2.2" />
   </ItemGroup>
 
   <ItemGroup>

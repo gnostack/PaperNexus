@@ -12,10 +12,13 @@
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="4.0.0" />
     <!-- The test runner brings its own native SkiaSharp and HarfBuzz libraries for Linux test
-         runs, the same ones Avalonia.Desktop gives the desktop app through Avalonia.Skia.
-         PaperNexus.Shared references only the managed SkiaSharp, which carries no Linux native
-         library. Keep this version equal to Avalonia's: it moves with Avalonia. -->
-    <PackageReference Include="Avalonia.Skia" Version="12.1.1" />
+         runs, the same ones Avalonia.Desktop gives the desktop app: SkiaSharp through
+         Avalonia.Skia and HarfBuzz through Avalonia.HarfBuzz (Avalonia.Skia stopped carrying
+         HarfBuzz in 12.2). PaperNexus.Shared references only the managed SkiaSharp, which
+         carries no Linux native library. Keep both versions equal to Avalonia's: they move
+         with Avalonia. -->
+    <PackageReference Include="Avalonia.Skia" Version="12.2.2" />
+    <PackageReference Include="Avalonia.HarfBuzz" Version="12.2.2" />
   </ItemGroup>
 
   <ItemGroup>
