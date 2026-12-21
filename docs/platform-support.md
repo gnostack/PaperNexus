@@ -247,7 +247,15 @@ list, run its scroll pane's "scroll down" or "scroll up" action; to open a tab, 
 "select" action.
 
 The accessibility tree is what a screen reader hears, so read a list's rows from it to check their
-order. A list whose items panel is Avalonia's `VirtualizingStackPanel` (a `ListBox`'s default, and
-the Gallery and Favorites) lists its rows in the order it built them, not in screen order: after
-scrolling back up, a row above is listed after the rows below it (Avalonia 12.2.2, issue #243).
-The sources list uses a plain `StackPanel` and lists its rows in screen order.
+order. A list whose items panel is Avalonia's `VirtualizingStackPanel` (a `ListBox`'s default)
+lists its rows in the order it built them, not in screen order: it adds each row it builds at the
+end of its children, so after scrolling back up a row above is listed after the rows below it
+(Avalonia 12.2.2, issues #243 and #259). The sources list uses a plain `StackPanel`; the Gallery and
+Favorites use `ScreenOrderVirtualizingStackPanel`, whose accessibility object lists the built
+cards in item order. Both list their rows in screen order.
+
+Measured on a scratch build (20 pictures, issue #259): scrolled down past P11 with the scroll
+pane's "scroll down" action and back to the top, Avalonia's `VirtualizingStackPanel` listed the
+Gallery and Favorites as "P02 P01" with P01 above P02 on screen; `ScreenOrderVirtualizingStackPanel`
+listed "P01 P02", matched the screen at every step on the way down and back up, and after
+deleting the top card listed "P02 P03".

@@ -21,9 +21,11 @@
                           ItemsSource="{Binding Items}"
                           ContainerPrepared="OnContainerPrepared"
                           ContainerClearing="OnContainerClearing">
+                <!-- Virtualizes like VirtualizingStackPanel, and a screen reader hears the cards
+                     in screen order after scrolling back up (issue #259) -->
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
-                        <VirtualizingStackPanel Orientation="Vertical"/>
+                        <views:ScreenOrderVirtualizingStackPanel Orientation="Vertical"/>
                     </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
