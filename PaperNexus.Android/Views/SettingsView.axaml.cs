@@ -33,8 +33,9 @@ public partial class SettingsView : UserControl
     {
         InitializeComponent();
         _place = new ListPlace(this, Scroller);
-        // The focused field is kept above the confirmation line too, which covers the list's bottom
-        _ = new KeyboardLift(this, Layout, bottomClearance: 72);
+        // The list gets shorter while the confirmation line shows under it, so the focused field is
+        // kept in view then too
+        _ = new KeyboardLift(this, Layout, Scroller);
         ChoiceBox.Chosen += index => _viewModel?.Choose(index);
         ChoiceBox.Cancelled += () => _viewModel?.ClosePicker();
         // Tunnel, and handled events too: the tab sees every touch before the control under it
