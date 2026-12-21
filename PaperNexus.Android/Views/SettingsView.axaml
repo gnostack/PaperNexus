@@ -2,7 +2,7 @@
      phone has - Download Settings, Slideshow Settings and General Settings, then About - with the desktop's
      labels, explanations and sentences. There is no "Title on Wallpaper" group: the phone draws no
      title (docs/android.md). Every change saves by itself, half a second after the last one, and
-     the line over the bottom of the list confirms it. A list to choose from opens in a box over the
+     the line under the list confirms it (issue #235). A list to choose from opens in a box over the
      page (ChoiceDialog); debug mode's and Factory Reset's questions open in the question box. -->
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -12,8 +12,6 @@
              x:DataType="vm:SettingsViewModel">
 
     <UserControl.Styles>
-        <StyleInclude Source="/Views/StatusLineStyles.axaml"/>
-
         <!-- A group: the Sources rows' card colors, full width, 8 dp apart -->
         <Style Selector="Border.group">
             <Setter Property="Background" Value="#222222"/>
@@ -102,10 +100,11 @@
     </UserControl.Styles>
 
     <Panel>
-        <!-- Lifted above the on-screen keyboard while it is open (KeyboardLift) -->
-        <Grid x:Name="Layout">
+        <!-- Lifted above the on-screen keyboard while it is open (KeyboardLift); the list, with the
+             confirmation line in its own row beneath it (above the tabs) -->
+        <Grid x:Name="Layout" RowDefinitions="*,Auto">
             <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-                <StackPanel Margin="8,8,8,72">
+                <StackPanel Margin="8">
 
                     <!-- Download Settings -->
                     <Border Classes="group">
@@ -343,15 +342,8 @@
                 </StackPanel>
             </ScrollViewer>
 
-            <!-- The confirmation line, over the bottom of the list, above the tabs -->
-            <Border Background="#1E1E1E" Padding="16,12"
-                    VerticalAlignment="Bottom"
-                    IsVisible="{Binding Status.IsShown}">
-                <TextBlock Classes="status"
-                           Classes.success="{Binding Status.IsSuccess}"
-                           Classes.error="{Binding Status.IsError}"
-                           Text="{Binding Status.Message}"/>
-            </Border>
+            <!-- The confirmation line, under the list so it never covers a control (issue #235) -->
+            <views:StatusLineView Grid.Row="1" DataContext="{Binding Status}"/>
         </Grid>
 
         <views:ChoiceDialog x:Name="ChoiceBox"/>
