@@ -1,6 +1,5 @@
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
-using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Threading;
 using PaperNexus.Core;
@@ -29,8 +28,11 @@ public partial class EasterEggOverlay : UserControl
     public EasterEggOverlay()
     {
         InitializeComponent();
-        // Clicking anywhere skips the rest of the animation.
-        PointerPressed += (_, _) => Dismiss();
+        // A click or tap anywhere skips the rest of the animation, counted when the button or
+        // finger lifts: Android's back swipe starts with a finger on the overlay and then takes
+        // it away, and skipping on that press left the back to reach the page underneath and
+        // leave the app (issue #264). The back itself skips the egg through its host.
+        BackdropTap.Attach(this, Dismiss);
     }
 
     // Raised when a show ends: it finished, or was clicked, tapped or dismissed by its host.
