@@ -22,13 +22,15 @@ internal sealed class KeyboardLift
     // owner is the screen; layout is the panel whose bottom margin makes room for the keyboard;
     // list, when given, is the scrolling list whose height changes while the keyboard stays where
     // it is (the Settings tab's, which gets shorter while the confirmation line shows under it):
-    // the focused field is scrolled back into view whenever its height changes.
+    // a text box being typed in is scrolled back into view whenever its height changes. Any other
+    // focused control (a switch, a button) is left where the person scrolled it, so the line
+    // coming or going never pulls the list back to the last control tapped.
     public KeyboardLift(Control owner, Control layout, ScrollViewer? list = null)
     {
         _owner = owner;
         _layout = layout;
         if (list is not null)
-            list.SizeChanged += (_, _) => BringFocusedFieldIntoView();
+            list.SizeChanged += (_, _) => BringFocusedFieldIntoView(onlyWhileTyping: true);
         _owner.AttachedToVisualTree += OnAttached;
         _owner.DetachedFromVisualTree += OnDetached;
         _owner.AddHandler(InputElement.GotFocusEvent, (_, _) => BringFocusedFieldIntoView(), handledEventsToo: true);
@@ -86,13 +88,16 @@ internal sealed class KeyboardLift
     }
 
     // After the layout settles (the keyboard may still be opening), scrolls the focused field,
-    // with its label and hint, into view.
-    private void BringFocusedFieldIntoView()
+    // with its label and hint, into view; with onlyWhileTyping, only when the focus is in a text
+    // box (a number box's text included).
+    private void BringFocusedFieldIntoView(bool onlyWhileTyping = false)
     {
         Dispatcher.UIThread.Post(() =>
         {
             var focused = TopLevel.GetTopLevel(_owner)?.FocusManager?.GetFocusedElement() as Control;
             if (focused is null || !_owner.IsVisualAncestorOf(focused))
+                return;
+            if (onlyWhileTyping && focused is not TextBox)
                 return;
             var field = focused.GetSelfAndVisualAncestors()
                 .OfType<Control>()
