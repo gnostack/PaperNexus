@@ -12,10 +12,10 @@
 
     <UserControl.Styles>
         <StyleInclude Source="/Views/PictureListStyles.axaml"/>
-        <StyleInclude Source="/Views/StatusLineStyles.axaml"/>
     </UserControl.Styles>
 
-    <Panel>
+    <!-- The list, with the confirmation line in its own row beneath it (above the tabs) -->
+    <Grid RowDefinitions="*,Auto">
         <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
             <ItemsControl x:Name="Cards"
                           ItemsSource="{Binding Items}"
@@ -106,14 +106,7 @@
                    HorizontalAlignment="Center" VerticalAlignment="Center"
                    IsVisible="{Binding IsEmpty}"/>
 
-        <!-- The confirmation line, over the bottom of the list, above the tabs -->
-        <Border Background="#1E1E1E" Padding="16,12"
-                VerticalAlignment="Bottom"
-                IsVisible="{Binding Status.IsShown}">
-            <TextBlock Classes="status"
-                       Classes.success="{Binding Status.IsSuccess}"
-                       Classes.error="{Binding Status.IsError}"
-                       Text="{Binding Status.Message}"/>
-        </Border>
-    </Panel>
+        <!-- The confirmation line, under the list so it never covers a card (issue #235) -->
+        <views:StatusLineView Grid.Row="1" DataContext="{Binding Status}"/>
+    </Grid>
 </UserControl>
