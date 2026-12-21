@@ -255,6 +255,8 @@ Enforced via `.editorconfig`: .NET 10, C#, file-scoped namespaces, 4-space inden
 
 **Button tooltips required:** Every `Button` in AXAML must have `ToolTip.Tip`. Tray `NativeMenuItem`s exempt.
 
+**Whole-number boxes take whole numbers only:** a `NumericUpDown` for a setting that holds a whole number sets `ParsingNumberStyle="Integer"`, so a fraction typed from a keyboard or pasted does not parse and the box returns to the saved number; with the default (`Any`) a typed `2.5` showed `3`, saved 2 or 2.5 depending on the property's type, and scheduled every 2 (issue #244). On the phone its `TextBox` also sets `TextInputOptions.ContentType="Pin"`, the digits-only keypad (`Number` adds minus, comma and period; docs/android.md, "Text input options"). Apply this to every number box a change adds or modifies; the desktop's existing boxes in `MainWindow.axaml` predate it.
+
 **Short lists use a plain `StackPanel` items panel:** A `ListBox` or `ItemsControl` that holds a few rows (the sources list) sets its `ItemsPanel` to `<ItemsPanelTemplate><StackPanel/></ItemsPanelTemplate>`. Avalonia's `VirtualizingStackPanel`, a `ListBox`'s default, holds its rows in the order it built them, and Avalonia's accessibility reads that order, so a screen reader hears the rows out of order after an add or after scrolling back up (Avalonia 12.2.2, issue #243). Keep virtualization only for a list too long to build whole, such as the Gallery and Favorites, which still read out of order after scrolling up.
 
 **Action buttons belong on the item they act on:** Buttons or controls that require a selection (e.g. "Set as current", "Remove") should live on the row/card of the item they modify, not in a separate toolbar. Toolbars are for global actions only.

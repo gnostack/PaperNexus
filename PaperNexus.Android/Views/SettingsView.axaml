@@ -62,10 +62,11 @@
         </Style>
 
         <!-- A whole number: typed with the digit keyboard, or stepped with 48 dp buttons. Every
-             number box here takes whole numbers only: a fraction or a sign typed another way (a
-             hardware keyboard, a paste) does not parse, and the box goes back to the last whole
-             number saved. Pin is the content type whose keypad has digits only on Android
-             (Number adds minus, comma and period; docs/android.md, "Text input options") -->
+             number box here takes whole numbers only: a fraction typed another way (a hardware
+             keyboard, a paste) does not parse, and the box goes back to the last whole number
+             on leaving it; a negative number is below every box's minimum. Pin is the content
+             type whose keypad has digits only on Android (Number adds minus, comma and period;
+             docs/android.md, "Text input options") -->
         <Style Selector="NumericUpDown">
             <Setter Property="MinHeight" Value="48"/>
             <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}"/>

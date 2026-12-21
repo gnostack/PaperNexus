@@ -250,19 +250,39 @@ Measured on Android 16 and Android 12 with `adb shell dumpsys input_method` (the
   the no-suggestions flag, no longer the password variation. The keyboard shows its ordinary layout with an empty strip above the keys
   (only the microphone in it).
 - `TextInputOptions.ContentType="Number"` reaches Android as `inputType=0x3002`: the number class
-  with the signed and decimal flags. The keypad now has a minus key, a comma and a period. The
-  Settings tab's number boxes use Number and take whole numbers only: typing `2.5` in Retention
-  Period showed `3` once the field was left, and typing `-5` left the box empty.
-- `"Digits"` maps to the phone keypad (`0x3`) in Avalonia's source; nothing in the app uses it.
+  with the signed and decimal flags. The keypad has a minus key, a comma, a period and a space
+  key. Nothing in the app uses it now (issue #244): with Number (Android 16), typing `2.5` in
+  Retention Period saved 2 and showed `3` once the field was left, and `2.5` in the Hours
+  interval saved 2.5, scheduled every 2 hours and showed `3`.
+- `"Pin"` reaches Android as `inputType=0x12`: the number class with the password variation, so
+  the keyboard is told the box is a PIN field. The keypad has the digits, backspace and Done
+  only (holding 0 types 0 on Android 16). The Settings tab's three number boxes use it. Screen
+  readers still see an ordinary field (`password="false"` in `uiautomator dump`); what TalkBack
+  says for each key typed is not measured, since the emulator images have no TalkBack.
+- `"Digits"` reaches Android as `inputType=0x3` (Android 16 only), the phone dialer's keypad:
+  digits plus minus, period, `*`, `#`, `+` and a space key. Nothing in the app uses it.
+- No Android-only setting gives the number class without flags (`0x2`, Avalonia 12.1.1's Number):
+  the app's activity cannot replace the view that answers Android's keyboard request
+  (`AvaloniaMainActivity` creates its own `AvaloniaView`).
+
+The keypad alone does not keep fractions out: the emulator's hardware keyboard, a paste or
+`adb shell input text` still type a period. The Settings tab's number boxes also set
+`ParsingNumberStyle="Integer"` (`SettingsView.axaml`), so a fraction does not parse and the box
+returns to the last whole number on leaving it; a negative number is refused by every box's
+minimum. Measured on both phones with `2` from the keypad and `.5` from `adb shell input text`:
+Retention Period showed and saved 2, and the Hours interval showed 2, saved 2, scheduled
+`0 */2 * * *` and read "Every 2 hours".
 
 With Avalonia 12.1.1 the URL field was `0x10` (ordinary layout, suggestion strip shown), the JPath
 fields and the schedule `0x80081` (the password variation: no strip, nothing learned), and Number
 `0x2` (digits only).
 
 The emulator reports a hardware keyboard, so Android shows no on-screen keyboard until
-`adb shell settings put secure show_ime_with_hard_keyboard 1`; set it back to `0` afterwards,
-and power the emulator off with `adb shell reboot -p` rather than `adb emu kill`: a kill right
-after the change lost it once, and the next boot read `1` again.
+`adb shell settings put secure show_ime_with_hard_keyboard 1`; read it first with
+`adb shell settings get secure show_ime_with_hard_keyboard` and set it back afterwards (the
+Android 16 phone was found at `0`, the Android 12 phone at `1`), and power the emulator off
+with `adb shell reboot -p` rather than `adb emu kill`: a kill right after the change lost it once,
+and the next boot read `1` again.
 
 ### Dragging a switch
 
@@ -319,7 +339,8 @@ through `ISettingsStore.UpdateAsync`; the tab never writes the desktop-only sett
 login, minimize to tray, automatic updates, the folder) or the title fields.
 
 - **Download Settings:** Saved Resolution (a picker with the desktop's eight choices and their
-  lines) and Retention Period (days), a number box with the number keypad.
+  lines) and Retention Period (days), a whole-number box with the digits-only keypad (see
+  "Text input options").
 - **Slideshow Settings:** the Enabled switch in the heading; Schedule (Interval or Cron
   expression); the interval number and its unit (a picker) or the cron box, with the schedule's
   description ("Every 2 hours") under it; Order; Prioritize Favorites and, while it is on, the
@@ -762,7 +783,7 @@ and the log), from the build of commit `ffd57ae`.
 | Memory with 56 pictures (total PSS) | Debug: 206 MB at rest, 228 MB on Gallery, 271 MB peak flinging the list twice, 238 MB after leaving. Release: 159, 180, 217 and 189 MB |
 | Sources | Edit and Test (the success line, "7 image(s) found.", and each title and address), a duplicate name refused ("A source named bing daily 4k already exists."), add and save, the row switch (tap and drag), delete, Download now. Field `inputType`s as on Android 16: Name `0x1`, URL `0x10`, the JPaths `0x80081`, the schedule `0x80081` with Done (Avalonia 12.1.1; for 12.2.2 see "Text input options") |
 | The keyboard on the form | The buttons sit on the keyboard's top edge and the focused field stays in view; back closes the keyboard, then the form |
-| Settings | The pickers, the Minutes list (15, 20, 30), the number box (step 30, number keypad `0x2` with Avalonia 12.1.1), a 5-minute cron refused ("The phone can change the wallpaper at most every 15 minutes."), the 17 debug questions, About "v1" (the pre-Android-13 `GetPackageInfo` path), Report a bug and the GitHub page open the browser |
+| Settings | The pickers, the Minutes list (15, 20, 30), the number box (step 30, number keypad `0x2` with Avalonia 12.1.1; the digits-only `0x12` since issue #244), a 5-minute cron refused ("The phone can change the wallpaper at most every 15 minutes."), the 17 debug questions, About "v1" (the pre-Android-13 `GetPackageInfo` path), Report a bug and the GitHub page open the browser |
 | Easter eggs | Konami by swipes ("+30 LIVES GRANTED"), five version taps, Secrets "3 / 3 found" |
 | Exact timing | On with no system screen, "Settings saved."; the exact alarm and the window alarm armed (`exactAllowReason=permission`). Revoked with the app in the background: "Killing … schedule_exact_alarm revoked", only the window alarm left, and the next open showed it off with "Exact timing needs the phone's Alarms & reminders permission.". On while denied: the phone's "Alarms & reminders" screen opened; back without allowing kept it off; allowing turned it on. Granted outside the app with the switch off: the broadcast started the process and only the window alarm was armed |
 | A real background change, Exact timing off, app closed | Window alarm for 15:20; Android started the process for `SlideshowAlarmReceiver` at 15:24:28; the wallpaper id went 18 to 19; 15:40 armed next; no activity created |
