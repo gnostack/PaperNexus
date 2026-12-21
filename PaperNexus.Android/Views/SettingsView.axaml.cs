@@ -13,8 +13,7 @@ namespace PaperNexus.Views;
 // also tells it when the tab is first shown. It shows the view model's open picker and the
 // debug group's open question in their boxes, so a recreated screen shows them again; each box
 // closes itself on Android's back (BackClosesDialog). Its scroll place is kept in the view model
-// too. The keyboard never covers
-// the number or the cron expression being typed (KeyboardLift).
+// too. The keyboard never covers the number or the cron expression being typed (KeyboardLift).
 //
 // It also watches the strokes made on the tab for the Konami code (KonamiGestures): it only
 // looks, never takes a touch from anything, and ignores strokes that start on a control.
