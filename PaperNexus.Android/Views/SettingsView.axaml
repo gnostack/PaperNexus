@@ -61,14 +61,20 @@
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
 
-        <!-- A number: typed with the digit keyboard, or stepped with 48 dp buttons -->
+        <!-- A whole number: typed with the digit keyboard, or stepped with 48 dp buttons. Every
+             number box here takes whole numbers only: a fraction typed another way (a hardware
+             keyboard, a paste) does not parse, and the box goes back to the last whole number
+             on leaving it; a negative number is below every box's minimum. Pin is the content
+             type whose keypad has digits only on Android (Number adds minus, comma and period;
+             docs/android.md, "Text input options") -->
         <Style Selector="NumericUpDown">
             <Setter Property="MinHeight" Value="48"/>
             <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="ParsingNumberStyle" Value="Integer"/>
         </Style>
         <Style Selector="NumericUpDown /template/ TextBox">
-            <Setter Property="TextInputOptions.ContentType" Value="Number"/>
+            <Setter Property="TextInputOptions.ContentType" Value="Pin"/>
             <Setter Property="TextInputOptions.ReturnKeyType" Value="Done"/>
         </Style>
         <Style Selector="NumericUpDown /template/ RepeatButton">
