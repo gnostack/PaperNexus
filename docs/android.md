@@ -68,6 +68,7 @@ Decisions that are easy to undo by accident:
   false)` keeps its own title bar away). Measured on the emulator after adding it: the tab bar
   still sits above the navigation bar, the status bar inset is unchanged, and a wallpaper change
   still does not recreate the activity.
+- **The bottom tabs show icons only** (issue #256; see "The bottom tabs").
 - **The tab colors are overridden** in `MainView.axaml`. With Fluent's defaults the selected tab is
   the plain accent color, which is darker on the #2B2B2B background than the unselected grey. The
   selected tab uses `SystemAccentColorLight1` and the others `SystemBaseMediumLowColor`.
@@ -457,6 +458,30 @@ object: `adb logcat -b events -d | grep wm_on_create_called` (the activity recor
 the system's wallpaper-based accent, still follows each new wallpaper without the rebuild.
 Rotation and dark/light mode changes still keep the activity, as before.
 
+## The bottom tabs
+
+The five tabs show their icons only (issue #256): the words under them were cramped or cut off at
+large font sizes. A screen reader still says each tab's name: Current, Gallery, Favorites, Sources,
+Settings.
+
+- **No label:** Fluent's tab item shows its header through `HeaderTemplate`, which `TabbedPage`
+  leaves unset. `MainView` gives the tabs a template that draws nothing, and sets
+  `TabbedPageTabItemHeaderSpacing` (the gap between icon and label) to 0 so the icon sits in the
+  middle of its tab. The tab bar keeps the theme's 48 minimum height.
+- **The spoken name:** `MainView` binds each `TabItem`'s `AutomationProperties.Name` to its
+  `Header`, which `TabbedPage` copies from the page's `Header`. Avalonia names a tab from
+  `AutomationProperties.Name` first, then from the text its header shows, then from the first text
+  anywhere on the tab's page (`ContentControlAutomationPeer`). Without the binding the tabs are
+  named by their pages: before this change the tab nodes read "10 A long title…", "No wallpapers
+  yet.", "No favorites yet. …", "Add" and "Download Settings", and the right word was only on a
+  separate text node under each. The pages keep their `Header`: the tab page's own name ("Tab 2 of
+  5: Gallery") comes from the selected page's `Header` too.
+- **Measured** (Release, Android 16, 1080x2400): at font scale 1.0 and 2.0 the five icons are
+  centered in their tabs and the tab bar is where it was (y 2148 to 2274). `uiautomator dump`
+  shows five `TabItem` nodes whose `text` is the tab's name and no other text nodes in the bar; the
+  root node reads "Tab 1 of 5: Current", and "Tab 5 of 5: Settings" after choosing Settings. The
+  emulator images have no TalkBack; Android gives TalkBack the same node text the dump shows.
+
 ## Font size (issue #234)
 
 The app's text follows the phone's font size (Settings, Display, Font size), as an Android app's
@@ -469,14 +494,10 @@ when Avalonia is updated; if it starts scaling text itself, the app's sizes woul
   resources `HintFontSize` (13 sp), `LabelFontSize` (14), `BodyFontSize` (16), `HeadingFontSize`
   (18), `PageTitleFontSize` (20) and `SecretMarkFontSize` (22), read with `DynamicResource`. A
   fixed `FontSize` in a phone view stays at the default size whatever the phone's setting.
-- **The Fluent theme's sizes:** `ControlContentThemeFontSize` (14; buttons, text boxes and every
-  text without its own size inherit it) and `TabbedPageTabItemHeaderFontSize` (12; the labels under
-  the bottom tabs' icons) are replaced the same way.
-- **The tab labels shrink to fit:** at the largest sizes a label is wider than its tab, so
-  `MainView` gives the tabs a `HeaderTemplate` (Fluent's tab item shows its header through it, and
-  `TabbedPage` leaves it unset): the label in a `Viewbox` with `StretchDirection="DownOnly"`. A
-  label that fits stays at its converted size; one that does not shrinks until it fits its tab,
-  whole, so at 2.0 the labels differ in size ("Favorites" is the smallest).
+- **The Fluent theme's size:** `ControlContentThemeFontSize` (14; buttons, text boxes and every
+  text without its own size inherit it) is replaced the same way.
+- **The bottom tabs have no labels** (issue #256), so no tab text follows the font size; the icons
+  keep their size, as icons do everywhere (see "The bottom tabs").
 - **The easter egg overlay** (shared with the desktop) reads `EasterEggMessageFontSize` (16) and
   `EasterEggDismissHintFontSize` (10); the desktop `App.axaml` defines them at those sizes, the
   phone at its font size.
@@ -491,8 +512,8 @@ when Avalonia is updated; if it starts scaling text itself, the app's sizes woul
   2.0 on Android 16 (its largest). At 1.3 the form's title wraps on Android 12. At 2.0 the
   Current tab's delete button moves to a second line (the buttons are a `WrapPanel`), "Download
   now" wraps beside its icon, the form's title and the Slideshow Settings heading wrap beside
-  their switches, and all five tab labels are whole. At 1.0 the tab bar is pixel for pixel what it
-  was before the template. The version egg's message grew with the rest.
+  their switches, and all five tab labels are whole (the labels were later removed, issue #256).
+  The version egg's message grew with the rest.
 
 ## Composition and lifecycle
 
@@ -1028,6 +1049,9 @@ until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2
 - Tap: `adb shell input tap X Y` in screen pixels. On a 1080x2400 screen the five tabs are at
   y = 2200 and x = 108, 324, 540, 756, 972.
 - Crashes and start time: `adb logcat -d | grep -E "FATAL|AndroidRuntime|Displayed com.gnostack"`.
+- What a screen reader says for each element: `adb shell uiautomator dump /sdcard/ui.xml`, then
+  `adb pull /sdcard/ui.xml`; each node's `text` is its Avalonia name (the tabs are the `TabItem`
+  nodes) and `content-desc` its tooltip.
 - Tap a button by its tooltip, which Avalonia exposes as the accessibility description:
   `adb shell uiautomator dump /sdcard/ui.xml`, find the node whose `content-desc` is the
   tooltip (for example `Change to the next wallpaper`), and tap the middle of its `bounds`.

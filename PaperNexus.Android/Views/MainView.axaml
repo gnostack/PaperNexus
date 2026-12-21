@@ -31,8 +31,8 @@
              which TabbedPage leaves unset, so a template that draws nothing removes the label.
              A screen reader names a tab from AutomationProperties.Name first; without it Avalonia
              falls back to the tab's label and then to the first text on the tab's page (before
-             this change TalkBack's tab nodes read "No wallpapers yet." or "Add"). So each tab is
-             named from its page's Header, which TabbedPage copies onto the tab. -->
+             this change the tabs' accessibility nodes read "No wallpapers yet." or "Add"). So each
+             tab is named from its page's Header, which TabbedPage copies onto the tab. -->
         <Style Selector="TabItem">
             <Setter Property="AutomationProperties.Name" Value="{Binding $self.Header}"/>
             <Setter Property="HeaderTemplate">
