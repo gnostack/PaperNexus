@@ -1,25 +1,26 @@
 using Avalonia.Controls;
-using Avalonia.Input;
 using Avalonia.Interactivity;
 using PaperNexus.ViewModels;
 
 namespace PaperNexus.Views;
 
 // Shows an open picker over the page (see ChoiceDialog.axaml). The page that owns it sets the
-// picker as its data and listens for the person's answer.
+// picker as its data and listens for the person's answer. Android's back closes it without a
+// choice, as Cancel does.
 public partial class ChoiceDialog : UserControl
 {
     public ChoiceDialog()
     {
         InitializeComponent();
         CancelButton.Click += (_, _) => Cancelled?.Invoke();
-        Backdrop.PointerPressed += OnBackdropPressed;
+        BackdropTap.Attach(Backdrop, () => Cancelled?.Invoke());
+        BackClosesDialog.Attach(this, () => Cancelled?.Invoke());
     }
 
     // The person chose the choice at this index.
     public event Action<int>? Chosen;
 
-    // The person closed the list without choosing.
+    // The person closed the list without choosing (Cancel, a tap outside it, or Android's back).
     public event Action? Cancelled;
 
     // Shows the picker, or hides the box when there is none.
@@ -46,11 +47,5 @@ public partial class ChoiceDialog : UserControl
                 return i;
         }
         return -1;
-    }
-
-    private void OnBackdropPressed(object? sender, PointerPressedEventArgs e)
-    {
-        e.Handled = true;
-        Cancelled?.Invoke();
     }
 }

@@ -44,13 +44,6 @@ public partial class MainView : TabbedPage
         _settings = settings;
         _state = state;
         InitializeComponent();
-        // Android's back reaches the selected tab's page: on Settings it closes an open list or
-        // answers an open question with No before it can leave the app.
-        SettingsPage.PageNavigationSystemBackButtonPressed += (_, e) =>
-        {
-            if (Settings.HandleBack())
-                e.Handled = true;
-        };
         AttachedToVisualTree += OnAttached;
         DetachedFromVisualTree += OnDetached;
     }

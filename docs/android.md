@@ -14,14 +14,14 @@ project and its logic and view models in the shared project.
 | `StoppedLayoutRepair.cs` | Lays the whole screen out again when its drawing surface comes back after the activity was stopped: a repair for Avalonia 12.1.1, still needed with 12.2.2 (see "The screen after a return"). |
 | `AndroidManifest.xml` | The hand-written part of the manifest: the activity, its launcher intent filter, the configuration changes it handles itself (see "Keeping the screen") and the long-press entries' file; and `ShortcutActivity` (see "Long-press menu"). |
 | `App.axaml(.cs)` | The phone's own Avalonia `App` (Fluent theme, dark). The desktop `App` owns the tray and the windows, so it stays in the desktop host. `OnFrameworkInitializationCompleted` sets `IActivityApplicationLifetime.MainViewFactory`, which resolves a new `MainView` from `MainApplication`'s services for each activity and puts it in a `NavigationPage` with no bar and its swipe recognizer off (see "Dragging a switch"), inside a `PageNavigationHost`, inside an `EasterEggStage` (see "Easter eggs"). |
-| `Views/MainView.axaml(.cs)` | A `TabbedPage` with five `ContentPage`s: Current, Gallery, Favorites, Sources, Settings. It receives the `CurrentWallpaperViewModel`, `GalleryViewModel`, `FavoritesViewModel`, `SourcesViewModel` and `MainScreenState` (all held for the process's lifetime) by constructor, binds the tabs to them when it reaches the screen and unbinds when it leaves, returns to the tab shown last, and tells Gallery, Favorites and Sources to list their contents the first time their tab is chosen. It also opens and closes the Sources tab's form (see "Sources"), receives the `SettingsViewModel` and reads the settings the first time the Settings tab is chosen (see "Settings"), and passes Android's back to the Settings tab. |
+| `Views/MainView.axaml(.cs)` | A `TabbedPage` with five `ContentPage`s: Current, Gallery, Favorites, Sources, Settings. It receives the `CurrentWallpaperViewModel`, `GalleryViewModel`, `FavoritesViewModel`, `SourcesViewModel` and `MainScreenState` (all held for the process's lifetime) by constructor, binds the tabs to them when it reaches the screen and unbinds when it leaves, returns to the tab shown last, and tells Gallery, Favorites and Sources to list their contents the first time their tab is chosen. It also opens and closes the Sources tab's form (see "Sources"), receives the `SettingsViewModel` and reads the settings the first time the Settings tab is chosen (see "Settings"). It passes Android's back to no tab: an open question or list closes itself (`BackClosesDialog`). |
 | `Views/MainScreenState.cs` | The selected tab, kept for the process's lifetime. |
 | `Views/ListPlace.cs` | Records a list's scroll place in its view model (`IScrollPlace`) and returns to it when the list reaches the screen again. |
 | `Views/CurrentWallpaperView.axaml(.cs)` | The Current tab: the current wallpaper's picture full width, its title, the heart, Next, Random and delete, the confirmation line, and the delete question. |
 | `Views/GalleryView.axaml(.cs)`, `Views/FavoritesView.axaml(.cs)` | The Gallery and Favorites tabs (see "Gallery and Favorites"). |
 | `Views/SourcesView.axaml(.cs)`, `Views/SourceFormPage.axaml(.cs)` | The Sources tab and its full-screen add or edit form (see "Sources"). |
 | `Views/SettingsView.axaml(.cs)` | The Settings tab (see "Settings"). |
-| `Views/ChoiceDialog.axaml(.cs)` | The in-page list to choose one value from: the page dimmed, a box with a title, one row per choice (its label and the line that explains it) with the chosen one marked, and Cancel. A tap on the dimmed page cancels. The Settings tab's pickers use it. |
+| `Views/ChoiceDialog.axaml(.cs)` | The in-page list to choose one value from: the page dimmed, a box with a title, one row per choice (its label and the line that explains it) with the chosen one marked, and Cancel. A tap on the dimmed page (`BackdropTap`) or Android's back (`BackClosesDialog`) cancels. The Settings tab's pickers use it. |
 | `Views/SecretsPage.axaml(.cs)` | The Secrets list as a full-screen modal page (see "Easter eggs"). |
 | `Views/EasterEggStage.cs`, `Views/EasterEggPlayback.cs` | The screen's root: the pages with the easter egg overlay over them, and the egg playing, kept for the process (see "Easter eggs"). |
 | `Views/IconToggleSwitchTheme.axaml` | The look of a switch with no words beside it (see "Switches without words"). |
@@ -32,7 +32,9 @@ project and its logic and view models in the shared project.
 | `Views/StatusLineView.axaml(.cs)` | The confirmation line of the Gallery, Favorites, Sources and Settings tabs: a strip in its own row under the tab's list, above the tabs, shown only while there is a line, so it never covers a control or takes its taps (issue #235). The Current tab's line sits under its buttons instead. |
 | `PictureFrame` (`PaperNexus.Shared/Views/PictureFrame.cs`, shared with the desktop's cards) | Holds a card's picture in a 16:9 box as wide as the card, so every card has the same height. |
 | `Views/CardThumbnails.cs` | Loads a card's thumbnail at the screen's pixel width when the list builds the card, and releases it when the list clears or reuses the card (through the shared `CardThumbnailHolder`) or the tab leaves the screen. |
-| `Views/ConfirmationDialog.axaml(.cs)` | The reusable in-page question: the page dimmed, a box in the middle (as wide as `ChoiceDialog`'s whatever the question, long text wrapping inside) with an optional title line, cancel and confirm buttons, a destructive confirm in the delete color. `await ShowAsync(...)` answers true or false; a tap on the dimmed page cancels. |
+| `Views/ConfirmationDialog.axaml(.cs)` | The reusable in-page question: the page dimmed, a box in the middle (as wide as `ChoiceDialog`'s whatever the question, long text wrapping inside) with an optional title line, cancel and confirm buttons, a destructive confirm in the delete color. `await ShowAsync(...)` answers true or false; a tap on the dimmed page (`BackdropTap`) or Android's back (`BackClosesDialog`) cancels. |
+| `Views/BackdropTap.cs` | Makes a tap on the dimmed page close `ConfirmationDialog` and `ChoiceDialog`, as their cancel does. The tap counts when the finger lifts over the dimmed page after going down on it, never when it goes down: Android's back swipe starts on the dimmed page at the screen's edge and then takes the finger away without a lift, and a box that closed when that finger went down left nothing open for the back that follows, which then left the app (measured on Android 16 and 12, issue #254). The press goes no further than the dimmed page. |
+| `Views/BackClosesDialog.cs` | Makes Android's back button and back gesture close `ConfirmationDialog` and `ChoiceDialog` while they show, as their cancel does, on any page (issue #254). The dialog listens to the window's back event itself while it is on the screen, so no page passes back on to its dialogs: before this the Current tab's delete question left the app on back, because only the Settings tab passed it on. It joins the event after the `EasterEggStage` and the `PageNavigationHost` (a parent reaches the screen first), so an egg playing and an open modal page (the Sources form, Secrets) take back before it; a tab that is not selected is off the screen, so its open question never takes back from another tab. |
 | `Platform/AndroidAppFolders.cs` | `IAppFolders` for the phone (see "Where the files are"). |
 | `Platform/AndroidWallpaperApplier.cs` | `IWallpaperApplier` for the phone (see "Setting the wallpaper"). |
 | `Platform/AndroidAppInfo.cs` | `IAppInfo` for the phone: the version label is "v" and the major number of the package's version name. The package workflow builds version name N.0.0 from the desktop release's build number N, so the phone shows "vN" as that release does; a local build is 0.0.0 and shows "v0" (see "Versions and the store package"). |
@@ -125,7 +127,8 @@ Decisions that are easy to undo by accident:
 - The heart says "Added to favorites." or "Removed from favorites." in a line under the
   buttons for three seconds (green; a failure is red, "Error updating favorites: …").
 - The delete button (the desktop's trash icon, after Random) asks "Delete this wallpaper file
-  from disk?" in the in-page dialog, with "Cancel" and "Delete". On Delete the picture leaves
+  from disk?" in the in-page dialog, with "Cancel" and "Delete"; Android's back answers Cancel
+  and the app stays open. On Delete the picture leaves
   the phone, its favorite and its ban, and the next picture in slideshow order is set: "Deleted
   and switched to: …". After the last picture the line says "Wallpaper deleted. No more
   wallpapers." and the tab downloads new ones, as on first open.
@@ -376,10 +379,11 @@ login, minimize to tray, automatic updates, the folder) or the title fields.
 - **General Settings:** Debug mode, "Write more detail to the log" (the desktop's hint without
   the title part). Turning it on asks the desktop's seventeen questions with their titles
   ("Confirmation 5 of 17") and No and Yes; the switch stays off until the last Yes, and a No
-  shows "Debug mode cancelled. You only made it through N of 17 confirmations." Turning it off
+  shows "Debug mode cancelled. You only made it through N of 17 confirmations."; Android's back
+  answers No. Turning it off
   takes effect at once. The switch is set from the group's value in code, as on the desktop: a
   two-way binding left it showing on after a No. While debug mode is on, the red Factory Reset
-  button shows below it and asks the desktop's two questions.
+  button shows below it and asks the desktop's two questions; back answers No to either.
 - **Pickers** open a `ChoiceDialog` with the current value marked; a choice sets it and closes
   the box; Cancel, a tap outside it or Android's back closes it without a change.
 - **The confirmation line** ("Settings saved.", green; errors red) shows under the list for three

@@ -1,13 +1,12 @@
 using Avalonia.Controls;
-using Avalonia.Input;
 using Avalonia.Media;
 
 namespace PaperNexus.Views;
 
 // The phone's in-page dialog, for any screen that must ask before acting. Place it last in the
 // page's root panel so it covers the page, then await ShowAsync: it answers true for the
-// confirm button, false for cancel or a tap on the dimmed page. Each button's tooltip is also
-// what accessibility tools announce.
+// confirm button, false for cancel, a tap on the dimmed page or Android's back. Each button's
+// tooltip is also what accessibility tools announce.
 public partial class ConfirmationDialog : UserControl
 {
     private static readonly IBrush DestructiveBrush = new SolidColorBrush(Color.Parse("#E06C75"));
@@ -19,7 +18,8 @@ public partial class ConfirmationDialog : UserControl
         InitializeComponent();
         CancelButton.Click += (_, _) => Answer(false);
         ConfirmButton.Click += (_, _) => Answer(true);
-        Backdrop.PointerPressed += OnBackdropPressed;
+        BackdropTap.Attach(Backdrop, () => Answer(false));
+        BackClosesDialog.Attach(this, () => Answer(false));
     }
 
     // Shows the question and waits for the answer. A destructive confirm is drawn in the
@@ -51,15 +51,6 @@ public partial class ConfirmationDialog : UserControl
 
         IsVisible = true;
         return _answer.Task;
-    }
-
-    // Answers the open question with cancel (Android's back), as a tap on the dimmed page does.
-    public void Cancel() => Answer(false);
-
-    private void OnBackdropPressed(object? sender, PointerPressedEventArgs e)
-    {
-        e.Handled = true;
-        Answer(false);
     }
 
     private void Answer(bool confirmed)
