@@ -164,7 +164,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IScrollPlace, 
                 o => o.Label, _ => null, Slideshow.SelectedIntervalType),
             // Titled with the unit ("Minutes"); a stored number the list does not offer marks none
             SettingsPickerKind.IntervalValue => Build(kind, Slideshow.SelectedIntervalType.Label, Slideshow.FixedIntervals,
-                v => v.ToString(CultureInfo.InvariantCulture), _ => null, (int)(Slideshow.Interval ?? 0)),
+                v => v.ToString(CultureInfo.InvariantCulture), _ => null, (int)Slideshow.Interval),
             SettingsPickerKind.Order => Build(kind, "Order", SlideshowSettingsViewModel.SlideshowOrderOptions,
                 o => o.Label, o => o.Description, Slideshow.SelectedOrder),
             _ => Build(kind, "Fill Style", Slideshow.FillStyleOptions,

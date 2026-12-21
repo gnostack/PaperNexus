@@ -110,6 +110,16 @@ partial void OnSomeOtherPropertyChanged(string value) => OnPropertyChanged(nameo
 <TextBlock Text="{Binding MyDescription}" FontSize="11" Opacity="0.5" TextWrapping="Wrap"/>
 ```
 
+### Number box
+
+Every number a person types is a `NonEmptyNumericUpDown` (`PaperNexus.Shared/Views/`), never Avalonia's `NumericUpDown`, on both devices. An emptied box keeps its number: nothing is saved while it is empty, and once the box is left it shows the last saved number again, as it does after a fraction that does not parse. The up and down buttons on an empty box step from that number. It is styled as a `NumericUpDown`, so a `NumericUpDown` style selector reaches it. Bind it to a plain number (`int`, `double`) in the view model, never a nullable one: the view model never sees an empty box (issue #262).
+
+```xml
+<v:NonEmptyNumericUpDown Value="{Binding Download.RetentionDays}"
+                         Minimum="1" Maximum="3650" Increment="30"
+                         FormatString="0"/>
+```
+
 ### Label + Toggle (right-aligned checkbox)
 
 For settings where a checkbox enables/disables the section:

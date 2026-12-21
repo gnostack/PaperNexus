@@ -10,7 +10,7 @@ public sealed partial class DownloadSettingsViewModel : SettingsGroupViewModel
     public const int RetentionMaximum = 3650;
     public const int RetentionStep = 30;
 
-    // Used when the retention box is emptied.
+    // What the box shows before the saved settings are read.
     public const int DefaultRetentionDays = 365;
 
     public static readonly IReadOnlyList<ResolutionOption> ResolutionOptions = new[]
@@ -28,7 +28,7 @@ public sealed partial class DownloadSettingsViewModel : SettingsGroupViewModel
     private ResolutionOption _selectedResolution = ResolutionOptions[0];
 
     [ObservableProperty]
-    private int? _retentionDays = DefaultRetentionDays;
+    private int _retentionDays = DefaultRetentionDays;
 
     public DownloadSettingsViewModel(ISettingsStore settingsStore)
         : base(settingsStore)
@@ -37,7 +37,7 @@ public sealed partial class DownloadSettingsViewModel : SettingsGroupViewModel
 
     partial void OnSelectedResolutionChanged(ResolutionOption value) => SaveSoon();
 
-    partial void OnRetentionDaysChanged(int? value) => SaveSoon();
+    partial void OnRetentionDaysChanged(int value) => SaveSoon();
 
     // A stored size that matches no option shows as Native.
     protected override void ReadFrom(WallpaperNexusSettings settings)
@@ -52,7 +52,7 @@ public sealed partial class DownloadSettingsViewModel : SettingsGroupViewModel
     protected override Action<WallpaperNexusSettings>? CaptureChange()
     {
         var resolution = SelectedResolution ?? ResolutionOptions[0];
-        var retentionDays = RetentionDays ?? DefaultRetentionDays;
+        var retentionDays = RetentionDays;
         return latest =>
         {
             latest.Download.ResolutionWidth = resolution.Width;

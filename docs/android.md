@@ -286,6 +286,19 @@ minimum. Measured on both phones with `2` from the keypad and `.5` from `adb she
 Retention Period showed and saved 2, and the Hours interval showed 2, saved 2, scheduled
 `0 */2 * * *` and read "Every 2 hours".
 
+An emptied box keeps its number too (issue #262): the boxes are `NonEmptyNumericUpDown`, so
+nothing is saved while a box is empty, and once it is left it shows the last saved number again.
+Measured on Android 16 (all text selected with Ctrl+A, then one Delete): Retention Period at 40,
+the Hours interval at 6 and the favorites weight at 7 each stayed at that number in
+`settings.json` while empty and showed it again on leaving; the up button on an emptied Retention
+Period gave 70, the down button 40; leaving the Settings tab, or going home and ending the
+process, with a box empty saved nothing. Before it, an emptied Retention Period saved 365, an
+emptied interval saved the unit's minimum (1 hour), and an emptied weight showed
+"System.InvalidCastException: Could not convert '(null)' (null) to System.Int32." under the box,
+each with the box left empty. Deleting one digit at a time through `adb shell input keyevent`
+leaves more than the half-second save delay between keys, so the box saves each number on the
+way (40, then 4): select the whole text first to empty a box in one step.
+
 With Avalonia 12.1.1 the URL field was `0x10` (ordinary layout, suggestion strip shown), the JPath
 fields and the schedule `0x80081` (the password variation: no strip, nothing learned), and Number
 `0x2` (digits only).
@@ -353,7 +366,8 @@ login, minimize to tray, automatic updates, the folder) or the title fields.
 
 - **Download Settings:** Saved Resolution (a picker with the desktop's eight choices and their
   lines) and Retention Period (days), a whole-number box with the digits-only keypad (see
-  "Text input options").
+  "Text input options"). Every number box on the tab keeps its number when emptied and shows the
+  last saved number again once it is left.
 - **Slideshow Settings:** the Enabled switch in the heading; Schedule (Interval or Cron
   expression); the interval number and its unit (a picker) or the cron box, with the schedule's
   description ("Every 2 hours") under it; Order; Prioritize Favorites and, while it is on, the
@@ -1122,7 +1136,7 @@ the picture library (`WallpaperLibraryTests`), the Gallery and Favorites tabs
 (`PictureListViewModelTests`), the source rules (`WallpaperSourcesTests`), the add or edit form
 (`SourceFormViewModelTests`), the Sources tab (`SourcesViewModelTests`), Download now's
 sentences (`DownloadOutcomeTests`), the Settings tab (`SettingsViewModelTests`, with the
-shared groups' own tests), the Konami strokes (`KonamiGesturesTests`), and the long-press menu's
+shared groups' own tests), the number boxes (`NonEmptyNumericUpDownTests`), the Konami strokes (`KonamiGesturesTests`), and the long-press menu's
 change and its pop-up sentences (`BackgroundWorkTests`, `SwitchWallpaperDeviceTests`).
 The Android classes only pass Android's numbers and calls through; they are verified on the
 emulator.

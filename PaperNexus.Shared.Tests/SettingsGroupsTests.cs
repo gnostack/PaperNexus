@@ -244,18 +244,6 @@ public class SettingsGroupsTests : IDisposable
     // --- Download rules ---
 
     [Fact]
-    public async Task Download_EmptiedRetentionSavesTheDefault()
-    {
-        var group = new DownloadSettingsViewModel(_store);
-        await group.LoadAsync();
-
-        group.RetentionDays = null;
-        await group.SaveNowAsync();
-
-        Assert.Equal(DownloadSettingsViewModel.DefaultRetentionDays, (await _store.LoadAsync()).Download.RetentionDays);
-    }
-
-    [Fact]
     public async Task Download_AnUnlistedSizeShowsAsNative()
     {
         await _store.UpdateAsync(latest =>
@@ -322,17 +310,6 @@ public class SettingsGroupsTests : IDisposable
         Assert.Equal(23, group.Interval);
         Assert.Equal(1m, group.IntervalMinimum);
         Assert.Equal(23m, group.IntervalMaximum);
-    }
-
-    [Fact]
-    public async Task Slideshow_AnEmptiedNumberBecomesTheUnitsMinimum()
-    {
-        var group = new SlideshowSettingsViewModel(_store, TestSettingRules.Desktop);
-        await group.LoadAsync();
-
-        group.Interval = null;
-
-        Assert.Equal(1, group.Interval);
     }
 
     [Fact]
