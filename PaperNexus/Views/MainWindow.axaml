@@ -127,6 +127,17 @@
                                      BorderBrush="#555"
                                      BorderThickness="1"
                                      DoubleTapped="SourceList_DoubleTapped">
+                                <!-- A plain StackPanel keeps each row at its place in the list, so a
+                                     screen reader hears the rows in screen order. ListBox's default
+                                     VirtualizingStackPanel holds rows in the order it built them, and
+                                     Avalonia's accessibility reads that order: after an add it read
+                                     the list backwards (issue #243). The list holds a few rows, so
+                                     virtualizing gains nothing. -->
+                                <ListBox.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel/>
+                                    </ItemsPanelTemplate>
+                                </ListBox.ItemsPanel>
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
                                         <Grid ColumnDefinitions="Auto,8,*,4,Auto,4,Auto" Margin="2,4">
