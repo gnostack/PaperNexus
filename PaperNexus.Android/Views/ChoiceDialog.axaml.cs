@@ -1,5 +1,4 @@
 using Avalonia.Controls;
-using Avalonia.Input;
 using Avalonia.Interactivity;
 using PaperNexus.ViewModels;
 
@@ -10,16 +9,11 @@ namespace PaperNexus.Views;
 // choice, as Cancel does.
 public partial class ChoiceDialog : UserControl
 {
-    // The finger that went down on the dimmed page, until it lifts or is taken away.
-    private IPointer? _backdropPointer;
-
     public ChoiceDialog()
     {
         InitializeComponent();
         CancelButton.Click += (_, _) => Cancelled?.Invoke();
-        Backdrop.PointerPressed += OnBackdropPressed;
-        Backdrop.PointerReleased += OnBackdropReleased;
-        Backdrop.PointerCaptureLost += OnBackdropCaptureLost;
+        BackdropTap.Attach(Backdrop, () => Cancelled?.Invoke());
         BackClosesDialog.Attach(this, () => Cancelled?.Invoke());
     }
 
@@ -53,36 +47,5 @@ public partial class ChoiceDialog : UserControl
                 return i;
         }
         return -1;
-    }
-
-    // The press goes no further than the dimmed page; the box closes only when this finger lifts.
-    private void OnBackdropPressed(object? sender, PointerPressedEventArgs e)
-    {
-        e.Handled = true;
-        _backdropPointer = e.Pointer;
-    }
-
-    // A tap on the dimmed page closes the box when the finger that went down on it lifts over it
-    // again. Android's back swipe starts on the dimmed page at the screen's edge and then takes
-    // the finger away (a cancel, never a lift), so it closes nothing here and the back that
-    // follows answers the box instead of leaving the app (issue #254).
-    private void OnBackdropReleased(object? sender, PointerReleasedEventArgs e)
-    {
-        var pressed = _backdropPointer;
-        _backdropPointer = null;
-        if (!ReferenceEquals(pressed, e.Pointer))
-            return;
-        e.Handled = true;
-        var point = e.GetPosition(this);
-        var under = this.InputHitTest(point);
-        if (ReferenceEquals(under, Backdrop))
-            Cancelled?.Invoke();
-    }
-
-    // The finger was taken away without lifting (Android's back swipe): it is no tap.
-    private void OnBackdropCaptureLost(object? sender, PointerCaptureLostEventArgs e)
-    {
-        if (ReferenceEquals(_backdropPointer, e.Pointer))
-            _backdropPointer = null;
     }
 }
