@@ -6,7 +6,8 @@ using PaperNexus.ViewModels;
 namespace PaperNexus.Views;
 
 // Shows an open picker over the page (see ChoiceDialog.axaml). The page that owns it sets the
-// picker as its data and listens for the person's answer.
+// picker as its data and listens for the person's answer. Android's back closes it without a
+// choice, as Cancel does.
 public partial class ChoiceDialog : UserControl
 {
     public ChoiceDialog()
@@ -14,12 +15,13 @@ public partial class ChoiceDialog : UserControl
         InitializeComponent();
         CancelButton.Click += (_, _) => Cancelled?.Invoke();
         Backdrop.PointerPressed += OnBackdropPressed;
+        BackClosesDialog.Attach(this, () => Cancelled?.Invoke());
     }
 
     // The person chose the choice at this index.
     public event Action<int>? Chosen;
 
-    // The person closed the list without choosing.
+    // The person closed the list without choosing (Cancel, a tap outside it, or Android's back).
     public event Action? Cancelled;
 
     // Shows the picker, or hides the box when there is none.
