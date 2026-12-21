@@ -54,9 +54,6 @@ public partial class ConfirmationDialog : UserControl
         return _answer.Task;
     }
 
-    // Answers the open question with cancel (Android's back), as a tap on the dimmed page does.
-    public void Cancel() => Answer(false);
-
     private void OnBackdropPressed(object? sender, PointerPressedEventArgs e)
     {
         e.Handled = true;

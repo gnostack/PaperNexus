@@ -10,9 +10,10 @@ using PaperNexus.ViewModels;
 namespace PaperNexus.Views;
 
 // The Settings tab's list (see SettingsView.axaml). Its view model is set by MainView, which
-// also tells it when the tab is first shown and passes it Android's back. It shows the view
-// model's open picker and the debug group's open question in their boxes, so a recreated screen
-// shows them again; its scroll place is kept in the view model too. The keyboard never covers
+// also tells it when the tab is first shown. It shows the view model's open picker and the
+// debug group's open question in their boxes, so a recreated screen shows them again; each box
+// closes itself on Android's back (BackClosesDialog). Its scroll place is kept in the view model
+// too. The keyboard never covers
 // the number or the cron expression being typed (KeyboardLift).
 //
 // It also watches the strokes made on the tab for the Konami code (KonamiGestures): it only
@@ -202,22 +203,6 @@ public partial class SettingsView : UserControl
     {
         var isOn = _viewModel?.Debug.DebugMode ?? false;
         DebugModeToggle.SetCurrentValue(ToggleSwitch.IsCheckedProperty, isOn);
-    }
-
-    // Android's back closes an open list or answers an open question with No. True when it did.
-    public bool HandleBack()
-    {
-        if (_viewModel?.Picker is not null)
-        {
-            _viewModel.ClosePicker();
-            return true;
-        }
-        if (Question.IsVisible)
-        {
-            Question.Cancel();
-            return true;
-        }
-        return false;
     }
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
