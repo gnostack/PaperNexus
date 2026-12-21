@@ -434,7 +434,7 @@
                             <!-- Retention Days -->
                             <StackPanel Spacing="4">
                                 <TextBlock Text="Retention Period (days)" FontSize="12" Opacity="0.6"/>
-                                <NumericUpDown Value="{Binding Download.RetentionDays}"
+                                <v:NonEmptyNumericUpDown Value="{Binding Download.RetentionDays}"
                                                Minimum="1" Maximum="3650" Increment="30"
                                                FormatString="0"/>
                                 <TextBlock Text="Wallpapers older than this are automatically deleted, favorites are always kept"
@@ -459,7 +459,7 @@
                                                              SelectedItem="{Binding Slideshow.SelectedScheduleMode}"
                                                              HorizontalAlignment="Stretch"/>
                                     <Grid ColumnDefinitions="*,6,Auto" IsVisible="{Binding Slideshow.IsIntervalMode}">
-                                        <NumericUpDown Grid.Column="0"
+                                        <v:NonEmptyNumericUpDown Grid.Column="0"
                                                        Value="{Binding Slideshow.Interval}"
                                                        Minimum="{Binding Slideshow.IntervalMinimum}"
                                                        Maximum="{Binding Slideshow.IntervalMaximum}"
@@ -496,7 +496,7 @@
                                     <CheckBox Content="Prioritize Favorites" IsChecked="{Binding Slideshow.FavoritePriorityEnabled}"
                                               ToolTip.Tip="Pick favorites more often during random selection"/>
                                     <StackPanel Spacing="4" IsVisible="{Binding Slideshow.FavoritePriorityEnabled}">
-                                        <NumericUpDown Value="{Binding Slideshow.FavoritePriorityWeight}"
+                                        <v:NonEmptyNumericUpDown Value="{Binding Slideshow.FavoritePriorityWeight}"
                                                        Minimum="2" Maximum="20" Increment="1"
                                                        FormatString="0"/>
                                         <TextBlock Text="Weight: extra selection weight for favorites in random mode"
@@ -575,7 +575,7 @@
                                         <!-- Font size is an absolute point size, so a title that
                                              reads well on 1080p is tiny on a 4K wallpaper. The cap
                                              is high enough to dial in a large image by hand. -->
-                                        <NumericUpDown Value="{Binding Annotation.FontSize}"
+                                        <v:NonEmptyNumericUpDown Value="{Binding Annotation.FontSize}"
                                                        Minimum="8" Maximum="200" Increment="2"
                                                        FormatString="0"/>
                                     </StackPanel>

@@ -64,7 +64,8 @@
         <!-- A whole number: typed with the digit keyboard, or stepped with 48 dp buttons. Every
              number box here takes whole numbers only: a fraction typed another way (a hardware
              keyboard, a paste) does not parse, and the box goes back to the last whole number
-             on leaving it; a negative number is below every box's minimum. Pin is the content
+             on leaving it, as an emptied box does (NonEmptyNumericUpDown, which these styles
+             reach as a NumericUpDown); a negative number is below every box's minimum. Pin is the content
              type whose keypad has digits only on Android (Number adds minus, comma and period;
              docs/android.md, "Text input options") -->
         <Style Selector="NumericUpDown">
@@ -135,7 +136,7 @@
 
                             <StackPanel Classes="field" Spacing="6">
                                 <TextBlock Classes="label" Text="Retention Period (days)"/>
-                                <NumericUpDown Value="{Binding Download.RetentionDays}"
+                                <views:NonEmptyNumericUpDown Value="{Binding Download.RetentionDays}"
                                                Minimum="1" Maximum="3650" Increment="30"
                                                FormatString="0"/>
                                 <TextBlock Classes="hint" Text="Wallpapers older than this are automatically deleted, favorites are always kept"/>
@@ -169,7 +170,7 @@
                                     <Grid ColumnDefinitions="*,8,140" IsVisible="{Binding Slideshow.IsIntervalMode}">
                                         <!-- A unit whose numbers are picked from a list (the phone's minutes:
                                              15, 20 or 30) shows a picker in the number box's place -->
-                                        <NumericUpDown Value="{Binding Slideshow.Interval}"
+                                        <views:NonEmptyNumericUpDown Value="{Binding Slideshow.Interval}"
                                                        IsVisible="{Binding !Slideshow.HasFixedIntervals}"
                                                        Minimum="{Binding Slideshow.IntervalMinimum}"
                                                        Maximum="{Binding Slideshow.IntervalMaximum}"
@@ -246,7 +247,7 @@
                                                       ToolTip.Tip="Pick favorites more often during random selection"/>
                                     </Grid>
                                     <StackPanel Spacing="6" IsVisible="{Binding Slideshow.FavoritePriorityEnabled}">
-                                        <NumericUpDown Value="{Binding Slideshow.FavoritePriorityWeight}"
+                                        <views:NonEmptyNumericUpDown Value="{Binding Slideshow.FavoritePriorityWeight}"
                                                        Minimum="2" Maximum="20" Increment="1"
                                                        FormatString="0"/>
                                         <TextBlock Classes="hint" Text="Weight: extra selection weight for favorites in random mode"/>
