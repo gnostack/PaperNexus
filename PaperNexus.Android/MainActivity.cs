@@ -3,6 +3,7 @@ using Android.Views;
 using Avalonia.Android;
 using Microsoft.Extensions.DependencyInjection;
 using PaperNexus.Core;
+using PaperNexus.Views;
 
 namespace PaperNexus;
 
@@ -17,11 +18,21 @@ namespace PaperNexus;
 //
 // It also lays the screen out again when its drawing surface comes back after the activity was
 // stopped (StoppedLayoutRepair).
+//
+// Before Avalonia builds the view it converts the app's text sizes at the phone's font size
+// (TextSizes, issue #234); Android creates a new activity after every font size change.
 [Activity(Name = "com.gnostack.papernexus.MainActivity")]
 public class MainActivity : AvaloniaMainActivity
 {
     private ISurfaceHolder? _surfaceHolder;
     private StoppedLayoutRepair? _layoutRepair;
+
+    // The text sizes are in the app's resources before the view that reads them is built.
+    protected override void OnCreate(Bundle? savedInstanceState)
+    {
+        TextSizes.Apply(Resources!);
+        base.OnCreate(savedInstanceState);
+    }
 
     // Avalonia has built its view by now: the repair joins its drawing surface, once.
     protected override void OnStart()
