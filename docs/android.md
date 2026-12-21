@@ -25,9 +25,10 @@ project and its logic and view models in the shared project.
 | `Views/SecretsPage.axaml(.cs)` | The Secrets list as a full-screen modal page (see "Easter eggs"). |
 | `Views/EasterEggStage.cs`, `Views/EasterEggPlayback.cs` | The screen's root: the pages with the easter egg overlay over them, and the egg playing, kept for the process (see "Easter eggs"). |
 | `Views/IconToggleSwitchTheme.axaml` | The look of a switch with no words beside it (see "Switches without words"). |
-| `Views/KeyboardLift.cs` | Keeps the keyboard off what is being typed: lifts a page's content by the part of the keyboard above the navigation bar and scrolls the focused field (with its hint) into view, and sets the lift again from where the keyboard is when the page comes back on screen. The Sources form and the Settings tab use it (see "Sources"). |
+| `Views/KeyboardLift.cs` | Keeps the keyboard off what is being typed: lifts a page's content by the part of the keyboard above the navigation bar and scrolls the focused field (with its hint) into view (on the Settings tab a text box being typed in also whenever the list's height changes because the confirmation line shows or goes; a tapped switch or button is left where the person scrolled it), and sets the lift again from where the keyboard is when the page comes back on screen. The Sources form and the Settings tab use it (see "Sources"). |
 | `Views/PictureListStyles.axaml` | The card, picture-button and ban-icon styles both picture lists and the Current tab share. |
 | `Views/StatusLineStyles.axaml` | The confirmation line's look (white, green, red) for every tab, which each tab's `StatusLine` drives. |
+| `Views/StatusLineView.axaml(.cs)` | The confirmation line of the Gallery, Favorites, Sources and Settings tabs: a strip in its own row under the tab's list, above the tabs, shown only while there is a line, so it never covers a control or takes its taps (issue #235). The Current tab's line sits under its buttons instead. |
 | `PictureFrame` (`PaperNexus.Shared/Views/PictureFrame.cs`, shared with the desktop's cards) | Holds a card's picture in a 16:9 box as wide as the card, so every card has the same height. |
 | `Views/CardThumbnails.cs` | Loads a card's thumbnail at the screen's pixel width when the list builds the card, and releases it when the list clears or reuses the card (through the shared `CardThumbnailHolder`) or the tab leaves the screen. |
 | `Views/ConfirmationDialog.axaml(.cs)` | The reusable in-page question: the page dimmed, a box in the middle (as wide as `ChoiceDialog`'s whatever the question, long text wrapping inside) with an optional title line, cancel and confirm buttons, a destructive confirm in the delete color. `await ShowAsync(...)` answers true or false; a tap on the dimmed page cancels. |
@@ -145,7 +146,7 @@ setting a picture as the wallpaper is `ISwitchWallpaper.SwitchToSpecificAsync`. 
   at most), and its buttons on the picture's bottom corners as on the desktop's card: 48 dp
   buttons on a dark see-through square. A banned picture is tinted red (`#AA660000`) and its
   ban icon is orange; Favorites cards, like the desktop's, show no tint.
-- Every tap shows a line over the bottom of the list for three seconds: green when it worked,
+- Every tap shows a line under the list for three seconds: green when it worked,
   red when it failed, white ("Switching wallpaper...") while a switch waits its turn. The
   card's buttons dim while its action runs. Gallery delete asks nothing, as on the desktop.
 - A change made on any tab shows on the others at once: the library raises `Changed` after
@@ -192,7 +193,7 @@ dialog).
 - **The tab:** "Add" and "Download now" across the top; one row per source with its name, an
   on/off switch, and edit and delete buttons (48 dp) on the row. With no sources: "No sources
   yet. Tap Add to create one."
-- **Every tap shows a line** over the bottom of the list for three seconds, the Gallery's strip:
+- **Every tap shows a line** under the list for three seconds, the Gallery's strip:
   "Settings saved." (green) after a save, a switch or a delete; "Error saving settings: …" (red);
   "Downloading wallpapers..." (white) while Download now runs, then "Download complete.", "Download
   failed for N of M sources.", "Download failed: check your connection." or "No enabled sources to
@@ -358,8 +359,12 @@ login, minimize to tray, automatic updates, the folder) or the title fields.
   button shows below it and asks the desktop's two questions.
 - **Pickers** open a `ChoiceDialog` with the current value marked; a choice sets it and closes
   the box; Cancel, a tap outside it or Android's back closes it without a change.
-- **The confirmation line** ("Settings saved.", green; errors red) sits over the bottom of the
-  list for three seconds; a focused number box is kept above it and above the keyboard.
+- **The confirmation line** ("Settings saved.", green; errors red) shows under the list for three
+  seconds, in its own strip above the tabs (`StatusLineView`), so it never covers a control: the
+  list gets shorter while it shows, and every control stays where a tap reaches it. A focused
+  number box is scrolled back into view when the list gets shorter, and kept above the keyboard.
+  When the list is scrolled to its end, the list moves down by the strip's height when the line
+  goes (issue #235: accepted, rather than keeping an empty strip there).
 - **Debug entries** reach `no_backup/logs/app.log` from the moment debug mode is turned on; a
   wallpaper change then writes one with the rendered size, the canvas, the fill style and the
   title.

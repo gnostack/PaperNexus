@@ -1,16 +1,15 @@
 <!-- The Sources tab (issue #203, step 4): Add and Download now across the top, then one row per
      wallpaper source with its name, an on/off switch, and its edit and delete buttons on the row.
-     The switch and delete save at once; every tap shows the confirmation line over the bottom of
-     the list. Add and edit open the full-screen form (SourceFormPage), which MainView shows. -->
+     The switch and delete save at once; every tap shows the confirmation line under the list
+     (issue #235). Add and edit open the full-screen form (SourceFormPage), which MainView shows. -->
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:PaperNexus.ViewModels"
+             xmlns:views="using:PaperNexus.Views"
              x:Class="PaperNexus.Views.SourcesView"
              x:DataType="vm:SourcesViewModel">
 
     <UserControl.Styles>
-        <StyleInclude Source="/Views/StatusLineStyles.axaml"/>
-
         <!-- The two buttons above the list: half the width each, a 48 dp touch target, an icon
              beside the label. -->
         <Style Selector="Button.top">
@@ -73,9 +72,10 @@
             </Button>
         </Grid>
 
-        <Panel Grid.Row="1">
+        <!-- The list, with the confirmation line in its own row beneath it (above the tabs) -->
+        <Grid Grid.Row="1" RowDefinitions="*,Auto">
             <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-                <ItemsControl ItemsSource="{Binding Items}" Margin="8,0,8,72">
+                <ItemsControl ItemsSource="{Binding Items}" Margin="8,0,8,8">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:SourceItem">
                             <Border Classes="sourceRow">
@@ -122,15 +122,8 @@
                        HorizontalAlignment="Center" VerticalAlignment="Center"
                        IsVisible="{Binding IsEmpty}"/>
 
-            <!-- The confirmation line, over the bottom of the list, above the tabs -->
-            <Border Background="#1E1E1E" Padding="16,12"
-                    VerticalAlignment="Bottom"
-                    IsVisible="{Binding Status.IsShown}">
-                <TextBlock Classes="status"
-                           Classes.success="{Binding Status.IsSuccess}"
-                           Classes.error="{Binding Status.IsError}"
-                           Text="{Binding Status.Message}"/>
-            </Border>
-        </Panel>
+            <!-- The confirmation line, under the list so it never covers a row (issue #235) -->
+            <views:StatusLineView Grid.Row="1" DataContext="{Binding Status}"/>
+        </Grid>
     </Grid>
 </UserControl>

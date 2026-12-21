@@ -1,0 +1,22 @@
+<!-- The confirmation line of the Gallery, Favorites, Sources and Settings tabs (the shared
+     StatusLine): a strip under the tab's list, above the tabs, shown only while there is a line.
+     It takes its own row of the tab's grid rather than lying over the list, so it never covers a
+     control or takes its taps (issue #235); the list ends above it while it shows. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PaperNexus.ViewModels"
+             x:Class="PaperNexus.Views.StatusLineView"
+             x:DataType="vm:StatusLine"
+             IsVisible="{Binding IsShown}">
+
+    <UserControl.Styles>
+        <StyleInclude Source="/Views/StatusLineStyles.axaml"/>
+    </UserControl.Styles>
+
+    <Border Background="#1E1E1E" Padding="16,12">
+        <TextBlock Classes="status"
+                   Classes.success="{Binding IsSuccess}"
+                   Classes.error="{Binding IsError}"
+                   Text="{Binding Message}"/>
+    </Border>
+</UserControl>
