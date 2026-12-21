@@ -14,12 +14,17 @@ public partial class ConfirmationDialog : UserControl
 
     private TaskCompletionSource<bool>? _answer;
 
+    // The finger that went down on the dimmed page, until it lifts or is taken away.
+    private IPointer? _backdropPointer;
+
     public ConfirmationDialog()
     {
         InitializeComponent();
         CancelButton.Click += (_, _) => Answer(false);
         ConfirmButton.Click += (_, _) => Answer(true);
         Backdrop.PointerPressed += OnBackdropPressed;
+        Backdrop.PointerReleased += OnBackdropReleased;
+        Backdrop.PointerCaptureLost += OnBackdropCaptureLost;
         BackClosesDialog.Attach(this, () => Answer(false));
     }
 
@@ -54,10 +59,35 @@ public partial class ConfirmationDialog : UserControl
         return _answer.Task;
     }
 
+    // The press goes no further than the dimmed page; the box closes only when this finger lifts.
     private void OnBackdropPressed(object? sender, PointerPressedEventArgs e)
     {
         e.Handled = true;
-        Answer(false);
+        _backdropPointer = e.Pointer;
+    }
+
+    // A tap on the dimmed page closes the box when the finger that went down on it lifts over it
+    // again. Android's back swipe starts on the dimmed page at the screen's edge and then takes
+    // the finger away (a cancel, never a lift), so it closes nothing here and the back that
+    // follows answers the box instead of leaving the app (issue #254).
+    private void OnBackdropReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        var pressed = _backdropPointer;
+        _backdropPointer = null;
+        if (!ReferenceEquals(pressed, e.Pointer))
+            return;
+        e.Handled = true;
+        var point = e.GetPosition(this);
+        var under = this.InputHitTest(point);
+        if (ReferenceEquals(under, Backdrop))
+            Answer(false);
+    }
+
+    // The finger was taken away without lifting (Android's back swipe): it is no tap.
+    private void OnBackdropCaptureLost(object? sender, PointerCaptureLostEventArgs e)
+    {
+        if (ReferenceEquals(_backdropPointer, e.Pointer))
+            _backdropPointer = null;
     }
 
     private void Answer(bool confirmed)
