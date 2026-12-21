@@ -19,8 +19,8 @@
                 HorizontalAlignment="Stretch" VerticalAlignment="Center">
             <StackPanel Spacing="20">
                 <StackPanel Spacing="12">
-                    <TextBlock x:Name="TitleText" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" IsVisible="False"/>
-                    <TextBlock x:Name="MessageText" FontSize="16" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="TitleText" FontSize="{DynamicResource HeadingFontSize}" FontWeight="SemiBold" TextWrapping="Wrap" IsVisible="False"/>
+                    <TextBlock x:Name="MessageText" FontSize="{DynamicResource BodyFontSize}" TextWrapping="Wrap"/>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Right">
                     <Button x:Name="CancelButton" Content="Cancel" ToolTip.Tip="Cancel" MinHeight="48" MinWidth="88"

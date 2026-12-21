@@ -59,7 +59,7 @@
                     ToolTip.Tip="Add a new wallpaper source">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <PathIcon Data="M11 11V5H13V11H19V13H13V19H11V13H5V11H11Z"/>
-                    <TextBlock Text="Add" VerticalAlignment="Center" FontSize="16"/>
+                    <TextBlock Text="Add" VerticalAlignment="Center" FontSize="{DynamicResource BodyFontSize}"/>
                 </StackPanel>
             </Button>
             <Button Grid.Column="2" Classes="top"
@@ -67,7 +67,7 @@
                     ToolTip.Tip="Download wallpapers from all enabled sources now">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <PathIcon Data="M5 20H19V18H5V20ZM19 9H15V3H9V9H5L12 16L19 9Z"/>
-                    <TextBlock Text="Download now" VerticalAlignment="Center" FontSize="16"/>
+                    <TextBlock Text="Download now" VerticalAlignment="Center" FontSize="{DynamicResource BodyFontSize}"/>
                 </StackPanel>
             </Button>
         </Grid>
@@ -81,7 +81,7 @@
                             <Border Classes="sourceRow">
                                 <Grid ColumnDefinitions="*,Auto,Auto,Auto">
                                     <TextBlock Text="{Binding Name}"
-                                               FontSize="16"
+                                               FontSize="{DynamicResource BodyFontSize}"
                                                VerticalAlignment="Center"
                                                TextTrimming="CharacterEllipsis"/>
                                     <!-- The right margin is the 12 dp the built-in switch kept empty
@@ -116,7 +116,7 @@
             </ScrollViewer>
 
             <TextBlock Text="{Binding EmptyText}"
-                       FontSize="16" Opacity="0.7"
+                       FontSize="{DynamicResource BodyFontSize}" Opacity="0.7"
                        TextWrapping="Wrap" TextAlignment="Center"
                        Margin="32"
                        HorizontalAlignment="Center" VerticalAlignment="Center"

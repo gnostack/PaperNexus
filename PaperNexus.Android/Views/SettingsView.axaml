@@ -22,23 +22,23 @@
             <Setter Property="Padding" Value="16,12"/>
         </Style>
         <Style Selector="TextBlock.heading">
-            <Setter Property="FontSize" Value="18"/>
+            <Setter Property="FontSize" Value="{DynamicResource HeadingFontSize}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Opacity" Value="0.85"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
         <Style Selector="TextBlock.label">
-            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontSize" Value="{DynamicResource LabelFontSize}"/>
             <Setter Property="Opacity" Value="0.8"/>
         </Style>
         <!-- A label beside its switch reads as the switch's name, at the size of the text it sets -->
         <Style Selector="TextBlock.switchLabel">
-            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
         </Style>
         <Style Selector="TextBlock.hint">
-            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontSize" Value="{DynamicResource HintFontSize}"/>
             <Setter Property="Opacity" Value="0.5"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
         </Style>
@@ -56,14 +56,14 @@
             <Setter Property="Padding" Value="12,0"/>
         </Style>
         <Style Selector="Button.picker TextBlock">
-            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
 
         <!-- A number: typed with the digit keyboard, or stepped with 48 dp buttons -->
         <Style Selector="NumericUpDown">
             <Setter Property="MinHeight" Value="48"/>
-            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
         <Style Selector="NumericUpDown /template/ TextBox">
@@ -88,13 +88,13 @@
             <Setter Property="Height" Value="18"/>
         </Style>
         <Style Selector="Button.aboutRow TextBlock">
-            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
 
         <Style Selector="TextBox.cron">
             <Setter Property="MinHeight" Value="48"/>
-            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
     </UserControl.Styles>
@@ -293,7 +293,7 @@
                                     <!-- The desktop's Factory Reset icon -->
                                     <PathIcon Width="18" Height="18" Foreground="#E06C75"
                                               Data="M12 5V1L7 6L12 11V7C15.31 7 18 9.69 18 13C18 16.31 15.31 19 12 19C8.69 19 6 16.31 6 13H4C4 17.42 7.58 21 12 21C16.42 21 20 17.42 20 13C20 8.58 16.42 5 12 5Z"/>
-                                    <TextBlock Text="Factory Reset" FontSize="16" Foreground="#E06C75" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Factory Reset" FontSize="{DynamicResource BodyFontSize}" Foreground="#E06C75" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Button>
                         </StackPanel>
@@ -307,7 +307,7 @@
                                 <TextBlock Classes="heading" Text="About"/>
                                 <TextBlock Grid.Column="1"
                                            Text="{Binding About.Version}"
-                                           FontSize="14" Opacity="0.35"
+                                           FontSize="{DynamicResource LabelFontSize}" Opacity="0.35"
                                            VerticalAlignment="Center"
                                            Background="Transparent"
                                            Padding="16,12,0,12"
