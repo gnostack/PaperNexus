@@ -19,6 +19,9 @@ public partial class App : Application
             : "v0";
 
     private IHost? _backgroundHost;
+    // The host's log file writer. App creates it, so App drains it on exit: the container does
+    // not dispose a provider it was handed, and Environment.Exit ends the process without it.
+    private FileLoggerProvider? _fileLogger;
     private TrayIcon? _trayIcon;
     private MainWindow? _mainWindow;
     private SplashScreen? _splashScreen;
@@ -55,7 +58,8 @@ public partial class App : Application
                     // The logger follows the debug mode setting through the switch Program
                     // created, which the debug settings group and DebugLogLevel move.
                     var logDirectory = FileLoggerProvider.LogDirectoryIn(new DesktopAppFolders().DataFolder);
-                    services.AddLogging(b => b.AddFileLogger(new FileLoggerProvider(logDirectory, Program.LogLevels)));
+                    _fileLogger = new FileLoggerProvider(logDirectory, Program.LogLevels);
+                    services.AddLogging(b => b.AddFileLogger(_fileLogger));
                     services.AddSingleton(Program.LogLevels);
                     services.AddSingleton<HttpWallpaperSourceService>();
                     // Screens are per request: each opening gets a fresh window, view model,
@@ -94,6 +98,14 @@ public partial class App : Application
                     services.AddInProcessSchedules(typeof(App).Assembly);
                 })
                 .Build();
+
+            // A stop request to the host (SIGTERM, SIGINT or SIGQUIT on Linux, which the host's
+            // console lifetime catches) runs the same exit as the tray's Exit. The request
+            // arrives on the signal's thread; the exit runs on the UI thread (issue #236).
+            var hostLifetime = _backgroundHost.Services.GetRequiredService<IHostApplicationLifetime>();
+            StopRequestExit.Register(
+                hostLifetime,
+                () => Dispatcher.UIThread.Post(() => ExitApplication(desktop)));
 
             // Install the Linux application launcher and icon before touching startup
             // registration, because the autostart entry points at the icon this writes.
@@ -314,20 +326,37 @@ public partial class App : Application
         catch (Exception ex) { Logger?.LogWarning(ex, "Failed to load settings when checking MinimizeToTray; staying resident."); }
     }
 
-    // Performs a graceful shutdown: hides the tray icon, stops background services
-    // with a 3-second timeout, then forces process exit to clean up any stray threads.
+    // Performs a graceful shutdown: hides the tray icon, saves the settings window's waiting
+    // changes, stops background services with a 3-second timeout, writes the log entries still
+    // queued, then forces process exit to clean up any stray threads. Runs on the UI thread.
+    // Runs once: stopping the host below raises the host's stop request, which asks for this
+    // exit again, and a stop signal can arrive while the tray's Exit is already under way.
     private async void ExitApplication(IClassicDesktopStyleApplicationLifetime desktop)
     {
+        if (_exiting)
+            return;
         _exiting = true;
         // Hide the icon immediately so the user doesn't see a phantom tray entry
         if (_trayIcon != null)
             _trayIcon.IsVisible = false;
+        // A change made in the last half second is still waiting for its save; the window's
+        // own close skips that while exiting, so it is saved here (issue #236).
+        if (_mainWindow?.DataContext is WallpaperConfigViewModel vm)
+        {
+            try { await vm.SavePendingAsync(); }
+            catch (Exception ex) { Logger?.LogError(ex, "Error saving waiting settings during exit."); }
+        }
         if (_backgroundHost is not null)
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(3));
             try { await _backgroundHost.StopAsync(cts.Token); }
             catch (Exception ex) { Logger?.LogError(ex, "Error stopping background host during exit."); }
         }
+        // The log writer runs on its own task and Environment.Exit does not wait for it, so
+        // the entries the stop just wrote are written first (at most 5 seconds). Before
+        // Shutdown, which ends the UI loop this method continues on.
+        if (_fileLogger is not null)
+            await _fileLogger.DisposeAsync();
         desktop.Shutdown();
         // Call Environment.Exit to ensure background threads (IPC listener, etc.) are terminated
         Environment.Exit(0);

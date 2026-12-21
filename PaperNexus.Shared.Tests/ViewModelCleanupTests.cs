@@ -35,6 +35,19 @@ public class ViewModelCleanupTests : IAsyncLifetime, IDisposable
         TestHelpers.DeleteSettingsStore(_store);
     }
 
+    // The app's exit waits for this and then ends the process (issue #236): a change still
+    // waiting for its half second is on disk once it completes.
+    [Fact]
+    public async Task SavePendingAsync_WritesAWaitingChangeBeforeCompleting()
+    {
+        var vm = TestHelpers.CreateViewModel(_store);
+        vm.Download.RetentionDays = 31;
+
+        await vm.SavePendingAsync();
+
+        Assert.Equal(31, (await _store.LoadAsync()).Download.RetentionDays);
+    }
+
     // Regression guard: calling Cleanup() while a debounced save is still pending must not throw
     // ObjectDisposedException. Before the fix, _statusCts was disposed before SaveSettingsAsync
     // completed, so ShowTransientStatusAsync would crash when it tried to Cancel() the disposed CTS.

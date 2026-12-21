@@ -150,6 +150,34 @@ The binary swap runs from a self-deleting script - a `.bat` driven by `cmd.exe` 
 a `.sh` driven by `/bin/sh` on Linux - with the same back up, move, relaunch, verify,
 roll back sequence on both.
 
+## Stopping the app
+
+The tray's Exit and a stop request run the same exit, `App.ExitApplication`, once (issue #236).
+On Linux a stop request is SIGTERM (a sign-out, a service manager), SIGINT (Ctrl+C on
+`dotnet run`) or SIGQUIT. The background host comes from `Host.CreateDefaultBuilder`, whose
+console lifetime catches those signals, cancels the runtime's termination and only calls
+`StopApplication`, expecting `Main` to return; `Main` is Avalonia's dispatcher loop, which
+nothing stopped, so the app ignored the signal until it was killed. `StopRequestExit`
+(`PaperNexus/StopRequestExit.cs`) follows the host's `ApplicationStopping` into
+`ExitApplication` on the UI thread. A signal before the host has started (the first moments
+after launch, or the install screen, which builds no host) still ends the process at once.
+
+`ExitApplication`, in order:
+
+1. hides the tray icon;
+2. saves the settings window's changes still waiting for their half second
+   (`WallpaperConfigViewModel.SavePendingAsync`): the window's own close skips that while the
+   app exits, and a change made just before Exit was lost;
+3. stops the host, for at most 3 seconds;
+4. writes the log entries still queued: `App` creates the host's `FileLoggerProvider`, so `App`
+   disposes it; the container does not dispose a provider it was handed, and `Environment.Exit`
+   does not wait for its writer;
+5. shuts Avalonia down and calls `Environment.Exit(0)`, so a stop request ends with status 0.
+
+Step 4 runs before Avalonia's shutdown because the shutdown ends the UI loop the exit continues
+on. Factory Reset and the auto-updater end the process with their own `Environment.Exit` and do
+not take this path.
+
 ## Building and releasing
 
 The deploy workflow publishes a self-contained single-file binary per runtime identifier
@@ -205,6 +233,14 @@ Drive the window through AT-SPI (`gi.require_version('Atspi', '2.0')`): find the
   description, and a checkbox's label its name;
 - type into a text box with `Atspi.EditableText.set_text_contents(node.get_editable_text_iface(), text)`;
 - read a status or refusal line from the labels' names.
+
+To press a tray menu entry, call the app's menu over D-Bus: the connection named
+`org.kde.StatusNotifierItem-<pid>-0` exports it at the `/net/avaloniaui/dbusmenu/...` path
+`busctl --user tree` lists. Call `com.canonical.dbusmenu.GetLayout` (`iias -- 0 -1 0`) first,
+which also shows each entry's id (Exit is 5), then `Event` (`isvu <id> clicked s '' 0`): an
+`Event` sent before any `GetLayout` is accepted and does nothing.
+
+To stop a copy, send SIGTERM; it exits through the tray's Exit path (see "Stopping the app").
 
 Pointer clicks sent through XTest do not reach the window under GNOME on Wayland. A source row
 added while the window is open is listed first in the accessibility tree, wherever it shows on

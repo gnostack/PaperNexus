@@ -711,6 +711,15 @@ public partial class WallpaperConfigViewModel : ObservableObject
 
     private static string GetDisplayName(string path) => WallpaperDisplayName.FromPath(path);
 
+    // Saves every group's change still waiting for its half second, and completes once those
+    // saves and any already under way are written. The app's exit waits for it, because the
+    // process ends right after and a waiting change would be lost (issue #236).
+    public Task SavePendingAsync()
+    {
+        var saves = Groups.Select(group => group.FlushAsync()).ToList();
+        return Task.WhenAll(saves);
+    }
+
     // Releases all managed resources held by the ViewModel: event subscriptions, cancellation
     // tokens, and unmanaged Avalonia Bitmap objects. Called when the settings window closes.
     public void Cleanup()
@@ -734,7 +743,7 @@ public partial class WallpaperConfigViewModel : ObservableObject
         // A change still waiting for its save is saved now, so changes made just before the
         // window closes are not silently discarded.
         foreach (var group in Groups)
-            group.Flush();
+            _ = group.FlushAsync();
 
         // Free the preview bitmap's unmanaged memory
         var image = PreviewImage;

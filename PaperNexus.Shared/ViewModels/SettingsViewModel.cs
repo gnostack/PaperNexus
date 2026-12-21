@@ -104,7 +104,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IScrollPlace, 
     public void Flush()
     {
         foreach (var group in Groups)
-            group.Flush();
+            _ = group.FlushAsync();
     }
 
     [RelayCommand]
