@@ -16,6 +16,8 @@
         <Canvas x:Name="ScanlineCanvas" ClipToBounds="True" IsHitTestVisible="False" />
 
         <!-- The margin keeps the box off the edges of a screen narrower than it (a phone). -->
+        <!-- The text sizes are each host App's resources: the desktop's are fixed, the phone's
+             follow its font size setting (TextSizes, issue #234). -->
         <Border HorizontalAlignment="Center" VerticalAlignment="Center"
                 Background="#F0000000"
                 BorderBrush="#FFD93D" BorderThickness="4"
@@ -23,7 +25,7 @@
             <StackPanel Spacing="10">
                 <TextBlock x:Name="MessageText"
                            Text=""
-                           FontSize="16"
+                           FontSize="{DynamicResource EasterEggMessageFontSize}"
                            FontWeight="Bold"
                            LetterSpacing="2"
                            Foreground="#F5F5F5"
@@ -32,7 +34,7 @@
                            HorizontalAlignment="Center" />
                 <TextBlock x:Name="DismissHintText"
                            Text="CLICK OR PRESS ESC"
-                           FontSize="10"
+                           FontSize="{DynamicResource EasterEggDismissHintFontSize}"
                            LetterSpacing="3"
                            Opacity="0.55"
                            Foreground="#8BE9FD"

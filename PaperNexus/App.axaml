@@ -3,6 +3,13 @@
              x:Class="PaperNexus.App"
              RequestedThemeVariant="Dark">
 
+    <!-- The easter egg overlay's text sizes (PaperNexus.Shared/Views/EasterEggOverlay.axaml). The
+         phone defines the same two at its font size setting (TextSizes, issue #234). -->
+    <Application.Resources>
+        <x:Double x:Key="EasterEggMessageFontSize">16</x:Double>
+        <x:Double x:Key="EasterEggDismissHintFontSize">10</x:Double>
+    </Application.Resources>
+
     <Application.Styles>
         <FluentTheme />
     </Application.Styles>

@@ -33,7 +33,7 @@
                 MaxWidth="400"
                 HorizontalAlignment="Stretch" VerticalAlignment="Center">
             <Grid RowDefinitions="Auto,*,Auto">
-                <TextBlock Text="{Binding Title}" FontSize="18" FontWeight="SemiBold" Margin="4,0,4,12"/>
+                <TextBlock Text="{Binding Title}" FontSize="{DynamicResource HeadingFontSize}" FontWeight="SemiBold" Margin="4,0,4,12"/>
                 <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
                     <ItemsControl x:Name="Choices" ItemsSource="{Binding Choices}">
                         <ItemsControl.ItemTemplate>
@@ -44,8 +44,8 @@
                                              Click="OnChoiceClicked"
                                              ToolTip.Tip="{Binding Label}">
                                     <StackPanel Spacing="2">
-                                        <TextBlock Text="{Binding Label}" FontSize="16"/>
-                                        <TextBlock Text="{Binding Description}" FontSize="13" Opacity="0.6"
+                                        <TextBlock Text="{Binding Label}" FontSize="{DynamicResource BodyFontSize}"/>
+                                        <TextBlock Text="{Binding Description}" FontSize="{DynamicResource HintFontSize}" Opacity="0.6"
                                                    TextWrapping="Wrap" IsVisible="{Binding HasDescription}"/>
                                     </StackPanel>
                                 </RadioButton>

@@ -22,6 +22,19 @@
         <Style Selector="ContentPage">
             <Setter Property="Background" Value="#2B2B2B"/>
         </Style>
+        <!-- The label under each tab's icon follows the phone's font size (TextSizes, issue #234);
+             at the largest sizes a label is wider than its tab, so it shrinks to fit the tab and
+             stays whole, and is never made larger. Fluent's tab item shows its header through
+             HeaderTemplate, which TabbedPage leaves unset. -->
+        <Style Selector="TabItem">
+            <Setter Property="HeaderTemplate">
+                <DataTemplate x:DataType="x:String">
+                    <Viewbox StretchDirection="DownOnly">
+                        <TextBlock Text="{Binding}"/>
+                    </Viewbox>
+                </DataTemplate>
+            </Setter>
+        </Style>
     </TabbedPage.Styles>
 
     <ContentPage Header="Current">
