@@ -221,8 +221,9 @@ internal sealed class Program
 
         Instance = instance;
 
-        // The tray "Exit" command calls Environment.Exit, which skips the disposal below,
-        // so release the lock from a process-exit handler as well. Disposal is idempotent.
+        // The tray "Exit" command and a stop signal (StopRequestExit) end in Environment.Exit,
+        // which skips the disposal below, so release the lock from a process-exit handler as
+        // well. Disposal is idempotent.
         AppDomain.CurrentDomain.ProcessExit += (_, _) => instance.Dispose();
 
         RunApp(args);

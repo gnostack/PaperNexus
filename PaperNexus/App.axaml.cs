@@ -95,6 +95,14 @@ public partial class App : Application
                 })
                 .Build();
 
+            // A stop request to the host (SIGTERM, SIGINT or SIGQUIT on Linux, which the host's
+            // console lifetime catches) runs the same exit as the tray's Exit. The request
+            // arrives on the signal's thread; the exit runs on the UI thread (issue #236).
+            var hostLifetime = _backgroundHost.Services.GetRequiredService<IHostApplicationLifetime>();
+            StopRequestExit.Register(
+                hostLifetime,
+                () => Dispatcher.UIThread.Post(() => ExitApplication(desktop)));
+
             // Install the Linux application launcher and icon before touching startup
             // registration, because the autostart entry points at the icon this writes.
             // Both are written on every launch of the installed copy only; any other copy
@@ -316,8 +324,12 @@ public partial class App : Application
 
     // Performs a graceful shutdown: hides the tray icon, stops background services
     // with a 3-second timeout, then forces process exit to clean up any stray threads.
+    // Runs once: stopping the host below raises the host's stop request, which asks for this
+    // exit again, and a stop signal can arrive while the tray's Exit is already under way.
     private async void ExitApplication(IClassicDesktopStyleApplicationLifetime desktop)
     {
+        if (_exiting)
+            return;
         _exiting = true;
         // Hide the icon immediately so the user doesn't see a phantom tray entry
         if (_trayIcon != null)
