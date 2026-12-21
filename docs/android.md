@@ -474,13 +474,14 @@ Settings.
   anywhere on the tab's page (`ContentControlAutomationPeer`). Without the binding the tabs are
   named by their pages: before this change the tab nodes read "10 A long title…", "No wallpapers
   yet.", "No favorites yet. …", "Add" and "Download Settings", and the right word was only on a
-  separate text node under each. The pages keep their `Header`: the tab page's own name ("Tab 2 of
-  5: Gallery") comes from the selected page's `Header` too.
+  separate text node under each. The pages keep their `Header`: the tab page's own name ("Tab 5 of
+  5: Settings") comes from the selected page's `Header` too.
 - **Measured** (Release, Android 16, 1080x2400): at font scale 1.0 and 2.0 the five icons are
   centered in their tabs and the tab bar is where it was (y 2148 to 2274). `uiautomator dump`
   shows five `TabItem` nodes whose `text` is the tab's name and no other text nodes in the bar; the
   root node reads "Tab 1 of 5: Current", and "Tab 5 of 5: Settings" after choosing Settings. The
-  emulator images have no TalkBack; Android gives TalkBack the same node text the dump shows.
+  Android 16 emulator image has no TalkBack; Android gives TalkBack the same node text the dump
+  shows.
 
 ## Font size (issue #234)
 
