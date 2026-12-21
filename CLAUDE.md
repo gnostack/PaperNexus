@@ -183,6 +183,7 @@ PaperNexus/
     │   ├── IconToggleSwitchTheme.axaml # Switch look without the words column (re-check on Avalonia updates)
     │   ├── PictureListStyles.axaml     # Card and picture-button styles
     │   ├── StatusLineStyles.axaml      # Confirmation-line styles (every tab)
+    │   ├── StatusLineView.axaml(.cs)   # The confirmation line's strip under a tab's list (never over it)
     │   ├── CardThumbnails.cs           # Load/release card thumbnails at the screen's pixel width
     │   ├── MainScreenState.cs          # Selected tab, kept for the process's lifetime
     │   ├── ListPlace.cs                # Keeps a list's scroll place in its view model
