@@ -17,11 +17,28 @@
     <Window.Resources>
         <v:FavoriteColorConverter x:Key="FavoriteColorConverter"/>
         <v:BanColorConverter x:Key="BanColorConverter"/>
+        <!-- Fluent leaves 8 pixels between a tab's icon and its name and pulls the icon 2 pixels
+             out on each side; this margin keeps the icon where it was and the gap at 5 pixels, as
+             when the icon and the name were one header (issue #260). -->
+        <Thickness x:Key="TabItemIconVisualMargin">0,0,-3,0</Thickness>
     </Window.Resources>
 
     <Window.Styles>
         <Style Selector="Button:disabled">
             <Setter Property="Opacity" Value="0.35"/>
+        </Style>
+        <!-- Each tab's Header is its name as plain text and its icon is the TabItem's Icon, so a
+             screen reader names the tab by the text it shows. Avalonia names a tab from
+             AutomationProperties.Name, then from the TextBlock its header shows, then from the
+             first text on the tab's page: a header built from a panel holding an icon and a
+             TextBlock named the tabs "Alpha", "P01" or "TabItem" (issue #260). The template shows
+             the name as a TextBlock at size 11. -->
+        <Style Selector="TabItem">
+            <Setter Property="HeaderTemplate">
+                <DataTemplate x:DataType="x:String">
+                    <TextBlock Text="{Binding}" FontSize="11"/>
+                </DataTemplate>
+            </Setter>
         </Style>
     </Window.Styles>
 
@@ -96,14 +113,11 @@
 
                 <TabControl x:Name="MainTabControl" Padding="0" SelectionChanged="OnTabSelectionChanged">
                     <!-- Wallpaper Sources tab -->
-                    <TabItem>
-                        <TabItem.Header>
-                            <StackPanel Orientation="Horizontal" Spacing="5">
-                                <PathIcon Data="M21 3H3C2 3 1 4 1 5V19C1 21 2 21 3 21H21C22 21 23 21 23 19V5C23 4 22 3 21 3ZM21 19H3V5H21V19ZM13 10H17V12H13V10ZM13 14H17V16H13V14ZM7 10H11V16H7V10Z"
-                                          Width="14" Height="14"/>
-                                <TextBlock Text="Wallpaper Sources" FontSize="11"/>
-                            </StackPanel>
-                        </TabItem.Header>
+                    <TabItem Header="Wallpaper Sources">
+                        <TabItem.Icon>
+                            <PathIcon Data="M21 3H3C2 3 1 4 1 5V19C1 21 2 21 3 21H21C22 21 23 21 23 19V5C23 4 22 3 21 3ZM21 19H3V5H21V19ZM13 10H17V12H13V10ZM13 14H17V16H13V14ZM7 10H11V16H7V10Z"
+                                      Width="14" Height="14"/>
+                        </TabItem.Icon>
                         <DockPanel HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
                             <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,4,Auto" Margin="0,6,0,6">
                                 <Button Grid.Column="0"
@@ -179,14 +193,11 @@
                     </TabItem>
 
                     <!-- Favorites tab -->
-                    <TabItem>
-                        <TabItem.Header>
-                            <StackPanel Orientation="Horizontal" Spacing="5">
-                                <PathIcon Data="M12 21.35L10.55 20.03C5.4 15.36 2 12.27 2 8.5C2 5.41 4.42 3 7.5 3C9.24 3 10.91 3.81 12 5.08C13.09 3.81 14.76 3 16.5 3C19.58 3 22 5.41 22 8.5C22 12.27 18.6 15.36 13.45 20.03L12 21.35Z"
-                                          Width="14" Height="14"/>
-                                <TextBlock Text="Favorites" FontSize="11"/>
-                            </StackPanel>
-                        </TabItem.Header>
+                    <TabItem Header="Favorites">
+                        <TabItem.Icon>
+                            <PathIcon Data="M12 21.35L10.55 20.03C5.4 15.36 2 12.27 2 8.5C2 5.41 4.42 3 7.5 3C9.24 3 10.91 3.81 12 5.08C13.09 3.81 14.76 3 16.5 3C19.58 3 22 5.41 22 8.5C22 12.27 18.6 15.36 13.45 20.03L12 21.35Z"
+                                      Width="14" Height="14"/>
+                        </TabItem.Icon>
                         <DockPanel HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
                             <ScrollViewer HorizontalScrollBarVisibility="Disabled"
                                           VerticalScrollBarVisibility="Auto">
@@ -260,14 +271,11 @@
                     </TabItem>
 
                     <!-- Gallery tab -->
-                    <TabItem>
-                        <TabItem.Header>
-                            <StackPanel Orientation="Horizontal" Spacing="5">
-                                <PathIcon Data="M22 16V4C22 2.9 21.1 2 20 2H8C6.9 2 6 2.9 6 4V16C6 17.1 6.9 18 8 18H20C21.1 18 22 17.1 22 16ZM11 12L13.03 14.71L16 11L20 16H8L11 12ZM2 6V20C2 21.1 2.9 22 4 22H18V20H4V6H2Z"
-                                          Width="14" Height="14"/>
-                                <TextBlock Text="Gallery" FontSize="11"/>
-                            </StackPanel>
-                        </TabItem.Header>
+                    <TabItem Header="Gallery">
+                        <TabItem.Icon>
+                            <PathIcon Data="M22 16V4C22 2.9 21.1 2 20 2H8C6.9 2 6 2.9 6 4V16C6 17.1 6.9 18 8 18H20C21.1 18 22 17.1 22 16ZM11 12L13.03 14.71L16 11L20 16H8L11 12ZM2 6V20C2 21.1 2.9 22 4 22H18V20H4V6H2Z"
+                                      Width="14" Height="14"/>
+                        </TabItem.Icon>
                         <DockPanel HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
                             <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto" Margin="0,6,0,6">
                                 <Button Grid.Column="0"
