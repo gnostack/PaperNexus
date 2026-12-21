@@ -184,6 +184,16 @@ Measured on the Android 16 emulator (issue #203, step 4):
   that is wide enough; PNG has no scaled decode in Skia's codec and decodes whole); on its own
   that lowered the Debug peak from 523 to 486 MB.
 
+**Screen reader order (issue #259).** Both lists' items panel is
+`ScreenOrderVirtualizingStackPanel` (`PaperNexus.Shared/Views/`), which the desktop's lists use
+too. Avalonia's `VirtualizingStackPanel` adds each card it builds at the end of its children, and
+Avalonia's Android accessibility gives the cards to TalkBack in that order. Measured on the Android
+16 emulator (Release, 10 pictures): after swiping down to card 10 and back to the top,
+`uiautomator dump` listed the Gallery as 03, 02, 01 while the screen showed 01, 02, 03. With
+`ScreenOrderVirtualizingStackPanel` it lists 01, 02, 03, and in the middle of the Favorites
+04, 05, 06, 07, top to bottom as on the screen. Scrolling is unchanged: the cards keep their
+places and pictures while swiping both ways.
+
 ## Sources
 
 The rules for sources (listing, adding, editing, deleting, turning on and off, the checks a
