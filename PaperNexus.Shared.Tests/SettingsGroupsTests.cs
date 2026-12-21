@@ -195,10 +195,50 @@ public class SettingsGroupsTests : IDisposable
         await group.LoadAsync();
 
         group.RetentionDays = 45;
-        group.Flush();
+        _ = group.FlushAsync();
         var saved = await TestHelpers.WaitForSavedAsync(_store, s => s.Download.RetentionDays == 45);
 
         Assert.Equal(45, saved.Download.RetentionDays);
+    }
+
+    // The app's exit ends the process as soon as the flush completes (issue #236), so the
+    // change must be on disk by then, not half a second later.
+    [Fact]
+    public async Task FlushAsync_CompletesOnceTheWaitingChangeIsWritten()
+    {
+        var group = new DownloadSettingsViewModel(_store);
+        await group.LoadAsync();
+
+        group.RetentionDays = 46;
+        await group.FlushAsync();
+
+        Assert.Equal(46, (await _store.LoadAsync()).Download.RetentionDays);
+    }
+
+    // A flush with nothing waiting still waits for a save already under way.
+    [Fact]
+    public async Task FlushAsync_NothingWaiting_WaitsForTheSaveUnderWay()
+    {
+        var group = new DownloadSettingsViewModel(_store);
+        await group.LoadAsync();
+
+        group.RetentionDays = 47;
+        _ = group.FlushAsync();
+        await group.FlushAsync();
+
+        Assert.Equal(47, (await _store.LoadAsync()).Download.RetentionDays);
+    }
+
+    [Fact]
+    public async Task FlushAsync_NothingEverChanged_CompletesWithoutWriting()
+    {
+        var group = new DownloadSettingsViewModel(_store);
+        await group.LoadAsync();
+        var before = File.Exists(_store.FilePath);
+
+        await group.FlushAsync();
+
+        Assert.Equal(before, File.Exists(_store.FilePath));
     }
 
     // --- Download rules ---
