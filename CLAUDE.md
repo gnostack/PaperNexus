@@ -180,6 +180,7 @@ PaperNexus/
     │   ├── EasterEggStage.cs           # Screen root: the pages with the egg overlay over them
     │   ├── EasterEggPlayback.cs        # The egg playing, kept so a recreated screen continues it
     │   ├── ChoiceDialog.axaml(.cs)     # In-page list to choose one value from (the Settings pickers)
+    │   ├── BackClosesDialog.cs         # Android's back closes ChoiceDialog/ConfirmationDialog while shown (issue #254)
     │   ├── KeyboardLift.cs             # Keeps the keyboard off the field being typed (form and Settings)
     │   ├── IconToggleSwitchTheme.axaml # Switch look without the words column (re-check on Avalonia updates)
     │   ├── PictureListStyles.axaml     # Card and picture-button styles
