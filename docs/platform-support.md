@@ -242,6 +242,12 @@ which also shows each entry's id (Exit is 5), then `Event` (`isvu <id> clicked s
 
 To stop a copy, send SIGTERM; it exits through the tray's Exit path (see "Stopping the app").
 
-Pointer clicks sent through XTest do not reach the window under GNOME on Wayland. A source row
-added while the window is open is listed first in the accessibility tree, wherever it shows on
-screen (issue #243).
+Pointer clicks sent through XTest do not reach the window under GNOME on Wayland. To scroll a
+list, run its scroll pane's "scroll down" or "scroll up" action; to open a tab, run the page tab's
+"select" action.
+
+The accessibility tree is what a screen reader hears, so read a list's rows from it to check their
+order. A list whose items panel is Avalonia's `VirtualizingStackPanel` (a `ListBox`'s default, and
+the Gallery and Favorites) lists its rows in the order it built them, not in screen order: after
+scrolling back up, a row above is listed after the rows below it (Avalonia 12.2.2, issue #243).
+The sources list uses a plain `StackPanel` and lists its rows in screen order.
