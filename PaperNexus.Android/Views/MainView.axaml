@@ -1,5 +1,6 @@
 <!-- The phone's main screen: five tabs along the bottom (issue #203, decision 9). TabbedPage places
-     its tabs at the bottom on Android and draws each page's Icon above its Header. Current shows the
+     its tabs at the bottom on Android and draws each page's Icon; the tabs show the icon only, and
+     each page's Header is the tab's name for screen readers (issue #256). Current shows the
      current wallpaper (step 3), Gallery and Favorites the pictures and Sources the wallpaper
      sources, and Settings the download, slideshow and general settings (step 4). -->
 <TabbedPage xmlns="https://github.com/avaloniaui"
@@ -15,6 +16,9 @@
     <TabbedPage.Resources>
         <SolidColorBrush x:Key="TabbedPageTabItemHeaderForegroundSelected" Color="{DynamicResource SystemAccentColorLight1}"/>
         <SolidColorBrush x:Key="TabbedPageTabItemHeaderForegroundUnselected" Color="{DynamicResource SystemBaseMediumLowColor}"/>
+        <!-- The gap Fluent leaves between a tab's icon and its label; with no label (below) there
+             is nothing to leave a gap for, so the icon sits in the middle of its tab. -->
+        <x:Double x:Key="TabbedPageTabItemHeaderSpacing">0</x:Double>
     </TabbedPage.Resources>
 
     <!-- The desktop window background, instead of the theme's black page background. -->
@@ -22,16 +26,18 @@
         <Style Selector="ContentPage">
             <Setter Property="Background" Value="#2B2B2B"/>
         </Style>
-        <!-- The label under each tab's icon follows the phone's font size (TextSizes, issue #234);
-             at the largest sizes a label is wider than its tab, so it shrinks to fit the tab and
-             stays whole, and is never made larger. Fluent's tab item shows its header through
-             HeaderTemplate, which TabbedPage leaves unset. -->
+        <!-- The tabs show their icons only (issue #256): the labels under them were cut off or
+             cramped at large font sizes. Fluent's tab item shows its header through HeaderTemplate,
+             which TabbedPage leaves unset, so a template that draws nothing removes the label.
+             A screen reader names a tab from AutomationProperties.Name first; without it Avalonia
+             falls back to the tab's label and then to the first text on the tab's page (before
+             this change the tabs' accessibility nodes read "No wallpapers yet." or "Add"). So each
+             tab is named from its page's Header, which TabbedPage copies onto the tab. -->
         <Style Selector="TabItem">
+            <Setter Property="AutomationProperties.Name" Value="{Binding $self.Header}"/>
             <Setter Property="HeaderTemplate">
-                <DataTemplate x:DataType="x:String">
-                    <Viewbox StretchDirection="DownOnly">
-                        <TextBlock Text="{Binding}"/>
-                    </Viewbox>
+                <DataTemplate>
+                    <Panel/>
                 </DataTemplate>
             </Setter>
         </Style>

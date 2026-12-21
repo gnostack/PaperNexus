@@ -25,9 +25,8 @@ internal static class TextSizes
         ("PageTitleFontSize", 20),
         ("SecretMarkFontSize", 22),
         // The Fluent theme's: what every text without a size of its own inherits (buttons, text
-        // boxes, switches), and the labels under the bottom tabs' icons
+        // boxes, switches)
         ("ControlContentThemeFontSize", 14),
-        ("TabbedPageTabItemHeaderFontSize", 12),
         // The easter egg overlay's (PaperNexus.Shared/Views/EasterEggOverlay.axaml); the desktop
         // App defines the same two at these sizes
         ("EasterEggMessageFontSize", 16),

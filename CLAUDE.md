@@ -46,7 +46,7 @@ PaperNexus/
 ├── docs/
 │   ├── ui-style-guide.md               # Avalonia AXAML patterns reference
 │   ├── platform-support.md             # Windows/Linux platform layer reference; stopping the app (tray Exit, SIGTERM); local desktop verification (scratch build, screenshots, AT-SPI, tray menu over D-Bus)
-│   └── android.md                      # Android host: build, emulator, Current/Gallery/Favorites/Sources tabs, keyboard, files, wallpaper canvas, Factory Reset, no title on the wallpaper, background slideshow and downloads (read before touching alarms, jobs or the schedule rules)
+│   └── android.md                      # Android host: build, emulator, Current/Gallery/Favorites/Sources tabs, bottom tabs (icons only, spoken names), keyboard, files, wallpaper canvas, Factory Reset, no title on the wallpaper, background slideshow and downloads (read before touching alarms, jobs or the schedule rules)
 ├── PaperNexus.Shared/                   # Shared class library (everything both devices use)
 │   ├── PaperNexus.Shared.csproj         # Declares every package; embeds RepositoryUrl
 │   ├── GlobalUsings.cs                  # Project-wide usings (copy of the host's minus Platform)
