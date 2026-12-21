@@ -259,3 +259,18 @@ pane's "scroll down" action and back to the top, Avalonia's `VirtualizingStackPa
 Gallery and Favorites as "P02 P01" with P01 above P02 on screen; `ScreenOrderVirtualizingStackPanel`
 listed "P01 P02", matched the screen at every step on the way down and back up, and after
 deleting the top card listed "P02 P03".
+
+An element's accessible name is what a screen reader says for it. Avalonia 12.2.2 takes it from
+`AutomationProperties.Name`, then from the element `AutomationProperties.LabeledBy` points at
+(`ControlAutomationPeer`); a content control such as a tab next takes its header's text when the
+header shows a `TextBlock`, and last the first text anywhere in its content
+(`ContentControlAutomationPeer`). An element with no name at all is reported to AT-SPI by its class
+name (`AtSpiNode.GetAccessibleName`), so a node named "TabItem" or "TabControl" has no name of its
+own. The settings window's tabs are named by their headers, which are plain text (issue #260; the
+pattern is "Tab Headers" in `docs/ui-style-guide.md`); read them from the "page tab" nodes.
+
+Measured on a scratch build (two sources, three pictures, issue #260): with each header a panel
+holding the icon and a `TextBlock`, the tabs were named "Alpha" (the first source), "P01" and "P03"
+(the first card on the page, once opened) or "TabItem" (a page not yet opened, or one with no
+text). With text headers they are "Wallpaper Sources", "Favorites" and "Gallery" whichever tab is
+selected and whatever the pages hold. The tab list itself is still "TabControl" (issue #267).

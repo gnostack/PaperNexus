@@ -202,13 +202,23 @@ Use `IsEnabled` only when the control should remain visible but inactive (e.g. a
 ## Tab Headers
 
 ```xml
-<TabItem.Header>
-    <StackPanel Orientation="Horizontal" Spacing="5">
+<TabItem Header="Tab Name">
+    <TabItem.Icon>
         <PathIcon Data="..." Width="14" Height="14"/>
-        <TextBlock Text="Tab Name" FontSize="11"/>
-    </StackPanel>
-</TabItem.Header>
+    </TabItem.Icon>
+    ...
+</TabItem>
 ```
+
+The `Header` is the tab's name as plain text and the icon goes in `TabItem.Icon`, so a screen
+reader says the name the tab shows (issue #260). Avalonia names a tab from
+`AutomationProperties.Name`, then from its header when the header is text, then from the first text
+on the tab's page; a header built from a panel holding an icon and a `TextBlock` has no text of its
+own, so the settings window's tabs were announced as the first source's name, the first picture's
+title or "TabItem". `MainWindow` sets the header's size (11) on the tab template's
+`PART_ContentPresenter`, and overrides `TabItemIconVisualMargin` (`0,0,-3,0`) so the icon sits where
+it did and the gap to the name stays 5 pixels: Fluent puts 8 pixels between icon and header and
+pulls the icon 2 pixels out on each side.
 
 ---
 
