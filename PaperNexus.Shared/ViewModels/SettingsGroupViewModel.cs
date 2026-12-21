@@ -23,6 +23,8 @@ public abstract class SettingsGroupViewModel : ObservableObject
     private readonly object _saveLock = new();
     private CancellationTokenSource _saveCts = new();
     private bool _hasPendingSave;
+    // The save the group started last, so an exit can wait for a save already under way.
+    private Task _lastSave = Task.CompletedTask;
     private bool _isLoading;
 
     // Set while a save is being captured when part of it was refused; that save then shows
@@ -107,7 +109,16 @@ public abstract class SettingsGroupViewModel : ObservableObject
 
         lock (_saveLock)
             _hasPendingSave = false;
-        await SaveNowAsync();
+        await StartSave();
+    }
+
+    // Starts a save and keeps it as the group's last.
+    private Task StartSave()
+    {
+        var save = SaveNowAsync();
+        lock (_saveLock)
+            _lastSave = save;
+        return save;
     }
 
     // Writes the group's settings now and reports the result.
@@ -130,20 +141,26 @@ public abstract class SettingsGroupViewModel : ObservableObject
         }
     }
 
-    // Saves a change still waiting for its delay at once (the screen is closing), so nothing
-    // the person changed is lost, and stops waiting.
-    public void Flush()
+    // Saves a change still waiting for its delay at once (the screen is closing, or the app is
+    // exiting), so nothing the person changed is lost, and stops waiting. The task completes
+    // once that save and any save already under way are written; the app's exit waits for it
+    // before ending the process (issue #236).
+    public Task FlushAsync()
     {
         bool pending;
+        Task lastSave;
         lock (_saveLock)
         {
             pending = _hasPendingSave;
             _hasPendingSave = false;
             _saveCts.Cancel();
+            lastSave = _lastSave;
         }
 
-        if (pending)
-            _ = SaveNowAsync();
+        if (!pending)
+            return lastSave;
+        var save = StartSave();
+        return Task.WhenAll(lastSave, save);
     }
 
     // A value the person entered that cannot be saved: the line says why, and this save does
