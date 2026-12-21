@@ -32,12 +32,12 @@ public class ScreenOrderVirtualizingStackPanel : VirtualizingStackPanel
 // builds a card, every added or removed picture and every refresh does.
 public class ScreenOrderPanelAutomationPeer : NoneAutomationPeer
 {
-    private readonly ScreenOrderVirtualizingStackPanel panel;
+    private readonly ScreenOrderVirtualizingStackPanel _panel;
 
     public ScreenOrderPanelAutomationPeer(ScreenOrderVirtualizingStackPanel owner)
         : base(owner)
     {
-        panel = owner;
+        _panel = owner;
     }
 
     protected override IReadOnlyList<AutomationPeer>? GetChildrenCore()
@@ -49,7 +49,7 @@ public class ScreenOrderPanelAutomationPeer : NoneAutomationPeer
             return null;
         }
 
-        return InItemOrder(children, panel.ItemIndexOf);
+        return InItemOrder(children, _panel.ItemIndexOf);
     }
 
     // Orders the cards' accessibility objects by the position of the item each card shows. The
