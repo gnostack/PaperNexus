@@ -29,11 +29,16 @@
         </Style>
         <!-- Each tab's Header is its name as plain text and its icon is the TabItem's Icon, so a
              screen reader names the tab by the text it shows. Avalonia names a tab from
-             AutomationProperties.Name, then from its header when the header is text, then from the
+             AutomationProperties.Name, then from the TextBlock its header shows, then from the
              first text on the tab's page: a header built from a panel holding an icon and a
-             TextBlock named the tabs "Alpha", "P01" or "TabItem" (issue #260). -->
-        <Style Selector="TabItem /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="FontSize" Value="11"/>
+             TextBlock named the tabs "Alpha", "P01" or "TabItem" (issue #260). The template shows
+             the name as a TextBlock at the tab's size. -->
+        <Style Selector="TabItem">
+            <Setter Property="HeaderTemplate">
+                <DataTemplate x:DataType="x:String">
+                    <TextBlock Text="{Binding}" FontSize="11"/>
+                </DataTemplate>
+            </Setter>
         </Style>
     </Window.Styles>
 
