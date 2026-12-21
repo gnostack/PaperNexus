@@ -32,7 +32,7 @@
              AutomationProperties.Name, then from the TextBlock its header shows, then from the
              first text on the tab's page: a header built from a panel holding an icon and a
              TextBlock named the tabs "Alpha", "P01" or "TabItem" (issue #260). The template shows
-             the name as a TextBlock at the tab's size. -->
+             the name as a TextBlock at size 11. -->
         <Style Selector="TabItem">
             <Setter Property="HeaderTemplate">
                 <DataTemplate x:DataType="x:String">
