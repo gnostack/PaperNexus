@@ -68,7 +68,7 @@ public sealed partial class SlideshowSettingsViewModel : SettingsGroupViewModel
     private bool _enabled = true;
 
     [ObservableProperty]
-    private double? _interval = DefaultInterval;
+    private double _interval = DefaultInterval;
 
     [ObservableProperty]
     private string _cronExpression = string.Empty;
@@ -181,11 +181,10 @@ public sealed partial class SlideshowSettingsViewModel : SettingsGroupViewModel
                 return;
             if (value.FixedValues is { Count: > 0 } fixedValues)
             {
-                var current = Interval ?? value.Minimum;
-                if (!fixedValues.Contains((int)current))
-                    Interval = Nearest(fixedValues, current);
+                if (!fixedValues.Contains((int)Interval))
+                    Interval = Nearest(fixedValues, Interval);
             }
-            else if (Interval is null || Interval < value.Minimum)
+            else if (Interval < value.Minimum)
                 Interval = value.Minimum;
             else if (Interval > value.Maximum)
                 Interval = value.Maximum;
@@ -206,7 +205,7 @@ public sealed partial class SlideshowSettingsViewModel : SettingsGroupViewModel
 
     // The number as the picker button shows it. A stored number the list does not offer (a
     // stored 45 minutes) shows as it is.
-    public string IntervalText => (Interval ?? 0).ToString("0", CultureInfo.InvariantCulture);
+    public string IntervalText => Interval.ToString("0", CultureInfo.InvariantCulture);
 
     public decimal IntervalMinimum => (decimal)_selectedIntervalType.Minimum;
 
@@ -219,14 +218,8 @@ public sealed partial class SlideshowSettingsViewModel : SettingsGroupViewModel
     // The sentence under the schedule, for interval and cron mode alike.
     public string ScheduleDescription => SlideshowSchedule.Describe(_scheduleMode, EffectiveCron());
 
-    // An emptied number becomes the unit's minimum.
-    partial void OnIntervalChanged(double? value)
+    partial void OnIntervalChanged(double value)
     {
-        if (value is null)
-        {
-            Interval = _selectedIntervalType.Minimum;
-            return;
-        }
         OnPropertyChanged(nameof(IntervalText));
         OnPropertyChanged(nameof(ScheduleDescription));
         SaveSoon();
@@ -325,7 +318,7 @@ public sealed partial class SlideshowSettingsViewModel : SettingsGroupViewModel
         if (refusal is not null)
             ReportRefusal(refusal);
 
-        var interval = Interval ?? _selectedIntervalType.Minimum;
+        var interval = Interval;
         var intervalType = _selectedIntervalType.Type;
         var order = (SelectedOrder ?? DefaultOrder).Order;
         var fillStyle = (SelectedFillStyle ?? FillStyleOptions[0]).Style;
@@ -403,7 +396,7 @@ public sealed partial class SlideshowSettingsViewModel : SettingsGroupViewModel
     // The expression the slideshow runs on for what the group shows now.
     private string EffectiveCron()
     {
-        var interval = (int)(Interval ?? _selectedIntervalType.Minimum);
+        var interval = (int)Interval;
         var cron = SlideshowSchedule.EffectiveCron(_scheduleMode, interval, _selectedIntervalType.Type, CronExpression);
         return cron;
     }
