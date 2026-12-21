@@ -37,7 +37,7 @@
         <!-- The desktop dialog's title row: the title and the Enabled switch -->
         <Grid ColumnDefinitions="*,Auto" Margin="16,12,16,4">
             <TextBlock Text="{Binding Title}" FontSize="{DynamicResource PageTitleFontSize}" FontWeight="SemiBold"
-                       VerticalAlignment="Center"/>
+                       VerticalAlignment="Center" TextWrapping="Wrap"/>
             <ToggleSwitch Grid.Column="1"
                           IsChecked="{Binding IsEnabled}"
                           OnContent="Enabled" OffContent="Enabled"

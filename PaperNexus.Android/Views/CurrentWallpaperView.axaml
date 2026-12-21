@@ -60,8 +60,9 @@
                        Margin="16,12,16,0"
                        IsVisible="{Binding IsShowing}"/>
 
-            <!-- The actions on the current wallpaper. Next and Random dim while either works. -->
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="12" Margin="16,16,16,0">
+            <!-- The actions on the current wallpaper. Next and Random dim while either works. At a
+                 large font size the row is wider than the screen, so it wraps onto a second line. -->
+            <WrapPanel HorizontalAlignment="Center" ItemsAlignment="Center" ItemSpacing="12" LineSpacing="12" Margin="16,16,16,0">
                 <Button Command="{Binding ToggleFavoriteCommand}"
                         IsEnabled="{Binding CanFavorite}"
                         ToolTip.Tip="{Binding FavoriteToolTip}"
@@ -107,7 +108,7 @@
                               Width="24" Height="24"
                               Foreground="#E06C75"/>
                 </Button>
-            </StackPanel>
+            </WrapPanel>
 
             <!-- Confirms a heart or a delete for three seconds: green when it worked, red when not -->
             <TextBlock Text="{Binding Status.Message}"

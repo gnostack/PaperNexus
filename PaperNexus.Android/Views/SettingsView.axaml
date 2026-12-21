@@ -24,6 +24,7 @@
         <Style Selector="TextBlock.heading">
             <Setter Property="FontSize" Value="{DynamicResource HeadingFontSize}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
             <Setter Property="Opacity" Value="0.85"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>

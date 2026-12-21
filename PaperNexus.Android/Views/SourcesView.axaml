@@ -15,6 +15,8 @@
         <Style Selector="Button.top">
             <Setter Property="MinHeight" Value="48"/>
             <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <!-- Both as tall as the taller, when one label wraps onto two lines -->
+            <Setter Property="VerticalAlignment" Value="Stretch"/>
             <Setter Property="HorizontalContentAlignment" Value="Center"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
@@ -53,22 +55,23 @@
     </UserControl.Styles>
 
     <Grid RowDefinitions="Auto,*">
+        <!-- A label wraps beside its icon when a large font size makes it wider than its half -->
         <Grid ColumnDefinitions="*,8,*" Margin="8,8,8,8">
             <Button Classes="top"
                     Command="{Binding AddCommand}"
                     ToolTip.Tip="Add a new wallpaper source">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <PathIcon Data="M11 11V5H13V11H19V13H13V19H11V13H5V11H11Z"/>
-                    <TextBlock Text="Add" VerticalAlignment="Center" FontSize="{DynamicResource BodyFontSize}"/>
-                </StackPanel>
+                <DockPanel HorizontalSpacing="8">
+                    <PathIcon Data="M11 11V5H13V11H19V13H13V19H11V13H5V11H11Z" DockPanel.Dock="Left"/>
+                    <TextBlock Text="Add" VerticalAlignment="Center" TextWrapping="Wrap" FontSize="{DynamicResource BodyFontSize}"/>
+                </DockPanel>
             </Button>
             <Button Grid.Column="2" Classes="top"
                     Command="{Binding DownloadNowCommand}"
                     ToolTip.Tip="Download wallpapers from all enabled sources now">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <PathIcon Data="M5 20H19V18H5V20ZM19 9H15V3H9V9H5L12 16L19 9Z"/>
-                    <TextBlock Text="Download now" VerticalAlignment="Center" FontSize="{DynamicResource BodyFontSize}"/>
-                </StackPanel>
+                <DockPanel HorizontalSpacing="8">
+                    <PathIcon Data="M5 20H19V18H5V20ZM19 9H15V3H9V9H5L12 16L19 9Z" DockPanel.Dock="Left"/>
+                    <TextBlock Text="Download now" VerticalAlignment="Center" TextWrapping="Wrap" FontSize="{DynamicResource BodyFontSize}"/>
+                </DockPanel>
             </Button>
         </Grid>
 
