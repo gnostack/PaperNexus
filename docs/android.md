@@ -10,7 +10,7 @@ project and its logic and view models in the shared project.
 | File | Job |
 | --- | --- |
 | `MainApplication.cs` | The Android application object (`[Application]`, deriving `AvaloniaAndroidApplication<App>`). Sets the label, the launcher icon (`@mipmap/icon`) and the theme (`@style/PaperNexusTheme`), and adds the Inter font as the desktop does. It is the phone's composition root: `OnCreate` builds the service container and starts it before Avalonia creates `App`. |
-| `MainActivity.cs` | The launcher activity (`AvaloniaMainActivity`). Shows the view `App` supplies. Its `[Activity]` attribute only fixes its Java name, `com.gnostack.papernexus.MainActivity`; the activity is declared in `AndroidManifest.xml`. It tells `AndroidExactTimingPermission` when it resumes, pauses and ends, so turning Exact timing on can read the answer from the phone's "Alarms & reminders" screen, and joins `StoppedLayoutRepair` to Avalonia's drawing surface. |
+| `MainActivity.cs` | The launcher activity (`AvaloniaMainActivity`). Shows the view `App` supplies. Its `[Activity]` attribute only fixes its Java name, `com.gnostack.papernexus.MainActivity`; the activity is declared in `AndroidManifest.xml`. It tells `AndroidExactTimingPermission` when it resumes, pauses and ends, so turning Exact timing on can read the answer from the phone's "Alarms & reminders" screen, and joins `StoppedLayoutRepair` to Avalonia's drawing surface. Before Avalonia builds the view it converts the app's text sizes at the phone's font size (`TextSizes`, see "Font size"). |
 | `StoppedLayoutRepair.cs` | Lays the whole screen out again when its drawing surface comes back after the activity was stopped: a repair for Avalonia 12.1.1, still needed with 12.2.2 (see "The screen after a return"). |
 | `AndroidManifest.xml` | The hand-written part of the manifest: the activity, its launcher intent filter, the configuration changes it handles itself (see "Keeping the screen") and the long-press entries' file; and `ShortcutActivity` (see "Long-press menu"). |
 | `App.axaml(.cs)` | The phone's own Avalonia `App` (Fluent theme, dark). The desktop `App` owns the tray and the windows, so it stays in the desktop host. `OnFrameworkInitializationCompleted` sets `IActivityApplicationLifetime.MainViewFactory`, which resolves a new `MainView` from `MainApplication`'s services for each activity and puts it in a `NavigationPage` with no bar and its swipe recognizer off (see "Dragging a switch"), inside a `PageNavigationHost`, inside an `EasterEggStage` (see "Easter eggs"). |
@@ -27,6 +27,7 @@ project and its logic and view models in the shared project.
 | `Views/IconToggleSwitchTheme.axaml` | The look of a switch with no words beside it (see "Switches without words"). |
 | `Views/KeyboardLift.cs` | Keeps the keyboard off what is being typed: lifts a page's content by the part of the keyboard above the navigation bar and scrolls the focused field (with its hint) into view (on the Settings tab a text box being typed in also whenever the list's height changes because the confirmation line shows or goes; a tapped switch or button is left where the person scrolled it), and sets the lift again from where the keyboard is when the page comes back on screen. The Sources form and the Settings tab use it (see "Sources"). |
 | `Views/PictureListStyles.axaml` | The card, picture-button and ban-icon styles both picture lists and the Current tab share. |
+| `Views/TextSizes.cs` | The app's text sizes, converted at the phone's font size each time the activity is created (see "Font size"). |
 | `Views/StatusLineStyles.axaml` | The confirmation line's look (white, green, red) for every tab, which each tab's `StatusLine` drives. |
 | `Views/StatusLineView.axaml(.cs)` | The confirmation line of the Gallery, Favorites, Sources and Settings tabs: a strip in its own row under the tab's list, above the tabs, shown only while there is a line, so it never covers a control or takes its taps (issue #235). The Current tab's line sits under its buttons instead. |
 | `PictureFrame` (`PaperNexus.Shared/Views/PictureFrame.cs`, shared with the desktop's cards) | Holds a card's picture in a 16:9 box as wide as the card, so every card has the same height. |
@@ -455,6 +456,37 @@ object: `adb logcat -b events -d | grep wm_on_create_called` (the activity recor
 `dumpsys activity` stays the same when the activity is recreated, so it does not tell). The tab accent color, which Avalonia takes from
 the system's wallpaper-based accent, still follows each new wallpaper without the rebuild.
 Rotation and dark/light mode changes still keep the activity, as before.
+
+## Font size (issue #234)
+
+The app's text follows the phone's font size (Settings, Display, Font size), as an Android app's
+text in sp does; icons, pictures and spacing keep their size, as dp do. Avalonia 12.2.2 does not
+do this itself: on Android it reads only the screen density (`AndroidScreens`,
+`InvalidationAwareSurfaceView`), and nothing in its source reads the font scale. Re-check that
+when Avalonia is updated; if it starts scaling text itself, the app's sizes would be scaled twice.
+
+- **Named sizes, never a number:** every text size in the phone's views is one of the application
+  resources `HintFontSize` (13 sp), `LabelFontSize` (14), `BodyFontSize` (16), `HeadingFontSize`
+  (18), `PageTitleFontSize` (20) and `SecretMarkFontSize` (22), read with `DynamicResource`. A
+  fixed `FontSize` in a phone view stays at the default size whatever the phone's setting.
+- **The Fluent theme's sizes:** `ControlContentThemeFontSize` (14; buttons, text boxes and every
+  text without its own size inherit it) and `TabbedPageTabItemHeaderFontSize` (12; the labels under
+  the bottom tabs' icons) are replaced the same way.
+- **The easter egg overlay** (shared with the desktop) reads `EasterEggMessageFontSize` (16) and
+  `EasterEggDismissHintFontSize` (10); the desktop `App.axaml` defines them at those sizes, the
+  phone at its font size.
+- **How:** `TextSizes` (in `MainActivity.OnCreate`, before Avalonia builds the view) converts each
+  size with `TypedValue.ApplyDimension(Sp, …)` and divides by the screen density, Avalonia's unit.
+  Since Android 14 the font scale is not a plain multiplier (large text grows less than small
+  text), and Android's documentation for `Configuration.fontScale` says to convert this way.
+  Android creates a new activity after every font size change (see "Keeping the screen"), so the
+  sizes are converted again then; the process's `App` keeps the resources in between.
+- **Measured** (Release, 1080x2400 at 420 dpi): every tab, the delete question, the add form, a
+  picker and Secrets at 1.0, 1.15 and 1.3 on Android 12 (its largest) and at 1.0, 1.15, 1.3 and
+  2.0 on Android 16 (its largest). At 1.3 the form's title wraps on Android 12. At 2.0 the
+  Current tab's delete button moves to a second line (the buttons are a `WrapPanel`), "Download
+  now" wraps beside its icon, and the form's title and the Slideshow Settings heading wrap beside
+  their switches. The version egg's message grew with the rest.
 
 ## Composition and lifecycle
 
