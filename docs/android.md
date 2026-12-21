@@ -472,6 +472,11 @@ when Avalonia is updated; if it starts scaling text itself, the app's sizes woul
 - **The Fluent theme's sizes:** `ControlContentThemeFontSize` (14; buttons, text boxes and every
   text without its own size inherit it) and `TabbedPageTabItemHeaderFontSize` (12; the labels under
   the bottom tabs' icons) are replaced the same way.
+- **The tab labels shrink to fit:** at the largest sizes a label is wider than its tab, so
+  `MainView` gives the tabs a `HeaderTemplate` (Fluent's tab item shows its header through it, and
+  `TabbedPage` leaves it unset): the label in a `Viewbox` with `StretchDirection="DownOnly"`. A
+  label that fits stays at its converted size; one that does not shrinks until it fits its tab,
+  whole, so at 2.0 the labels differ in size ("Favorites" is the smallest).
 - **The easter egg overlay** (shared with the desktop) reads `EasterEggMessageFontSize` (16) and
   `EasterEggDismissHintFontSize` (10); the desktop `App.axaml` defines them at those sizes, the
   phone at its font size.
@@ -485,8 +490,9 @@ when Avalonia is updated; if it starts scaling text itself, the app's sizes woul
   picker and Secrets at 1.0, 1.15 and 1.3 on Android 12 (its largest) and at 1.0, 1.15, 1.3 and
   2.0 on Android 16 (its largest). At 1.3 the form's title wraps on Android 12. At 2.0 the
   Current tab's delete button moves to a second line (the buttons are a `WrapPanel`), "Download
-  now" wraps beside its icon, and the form's title and the Slideshow Settings heading wrap beside
-  their switches. The version egg's message grew with the rest.
+  now" wraps beside its icon, the form's title and the Slideshow Settings heading wrap beside
+  their switches, and all five tab labels are whole. At 1.0 the tab bar is pixel for pixel what it
+  was before the template. The version egg's message grew with the rest.
 
 ## Composition and lifecycle
 
