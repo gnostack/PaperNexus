@@ -87,11 +87,20 @@ public partial class GalleryItem : ObservableObject
 
     private CancellationTokenSource? _loadCts;
 
+    // The width in pixels the thumbnail was last asked for: the one shown, or the one being
+    // loaded. Zero when none is held. A list that changes width loads again only the cards whose
+    // width differs (CardThumbnails, issue #274); an unreadable picture keeps its width, so it is
+    // not tried again until the width changes.
+    public int RequestedWidth { get; private set; }
+
     // Starts an async thumbnail load for this item, pixelWidth pixels wide (the desktop's
     // 600 unless the screen asks for its own width). Cancels and disposes any previous
-    // in-flight load first so the old CancellationTokenSource does not leak.
+    // in-flight load first so the old CancellationTokenSource does not leak. A thumbnail already
+    // shown stays until the new one replaces it, and is then freed.
     public async Task LoadAsync(int pixelWidth = ImageResizing.ThumbnailWidth)
     {
+        RequestedWidth = pixelWidth;
+
         // Swap in a fresh CTS and dispose the old one to avoid a handle leak.
         var oldCts = _loadCts;
         oldCts?.Cancel();
@@ -99,11 +108,17 @@ public partial class GalleryItem : ObservableObject
         var ct = _loadCts.Token;
         oldCts?.Dispose();
 
-        var bmp = await LoadThumbnailAsync(FilePath, pixelWidth);
-        if (!ct.IsCancellationRequested)
-            Thumbnail = bmp;
-        else
+        var bmp = await LoadThumbnailAsync(FilePath, pixelWidth, ct);
+        if (ct.IsCancellationRequested)
+        {
+            // Released, or asked for at another width, while this one was loading
             bmp?.Dispose();
+            return;
+        }
+
+        var previous = Thumbnail;
+        Thumbnail = bmp;
+        previous?.Dispose();
     }
 
     // Cancels any in-flight load, disposes the CancellationTokenSource, and clears
@@ -112,6 +127,7 @@ public partial class GalleryItem : ObservableObject
     {
         var cts = _loadCts;
         _loadCts = null;
+        RequestedWidth = 0;
         cts?.Cancel();
         cts?.Dispose();
 
@@ -122,12 +138,16 @@ public partial class GalleryItem : ObservableObject
 
     // Decodes the image at path, scales it to pixelWidth (height proportional), and
     // returns an Avalonia Bitmap. The semaphore limits concurrent decodes to 4 to
-    // avoid exhausting memory when the gallery is large. Returns null on any error.
-    internal static async Task<Bitmap?> LoadThumbnailAsync(string path, int pixelWidth = ImageResizing.ThumbnailWidth)
+    // avoid exhausting memory when the gallery is large. A load cancelled while it waited its
+    // turn decodes nothing. Returns null on any error or when cancelled that early.
+    internal static async Task<Bitmap?> LoadThumbnailAsync(
+        string path,
+        int pixelWidth = ImageResizing.ThumbnailWidth,
+        CancellationToken ct = default)
     {
         try
         {
-            await _thumbnailSemaphore.WaitAsync();
+            await _thumbnailSemaphore.WaitAsync(ct);
             try
             {
                 // Decoding is synchronous and CPU-bound; keep it off the UI thread that

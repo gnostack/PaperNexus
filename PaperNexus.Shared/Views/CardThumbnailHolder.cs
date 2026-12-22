@@ -18,13 +18,21 @@ public static class CardThumbnailHolder
     private static readonly ContainerPictures Shown = new();
 
     // A list prepared container to show a picture: the picture it showed before (if another,
-    // and shown nowhere else) is let go, and this one's thumbnail is loaded pixelWidth wide.
+    // and shown nowhere else) is let go. The phone's lists load the thumbnail themselves once
+    // they know their width (CardThumbnails).
+    public static void Prepared(Control container)
+    {
+        if (container.DataContext is GalleryItem item)
+            Shown.Show(container, item)?.DisposeThumbnail();
+    }
+
+    // The same for a list whose thumbnails are always pixelWidth wide (the desktop's), which are
+    // loaded at once.
     public static void Prepared(Control container, int pixelWidth)
     {
-        if (container.DataContext is not GalleryItem item)
-            return;
-        Shown.Show(container, item)?.DisposeThumbnail();
-        _ = item.LoadAsync(pixelWidth);
+        Prepared(container);
+        if (container.DataContext is GalleryItem item)
+            _ = item.LoadAsync(pixelWidth);
     }
 
     // A list cleared container: the picture it showed is let go.
