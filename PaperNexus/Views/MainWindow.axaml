@@ -27,6 +27,17 @@
         <Style Selector="Button:disabled">
             <Setter Property="Opacity" Value="0.35"/>
         </Style>
+        <!-- What a list says when nothing matches its search, where its rows would be -->
+        <Style Selector="TextBlock.noMatches">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Opacity" Value="0.6"/>
+            <Setter Property="Margin" Value="16"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="TextAlignment" Value="Center"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="AutomationProperties.LiveSetting" Value="Polite"/>
+        </Style>
         <!-- Each tab's Header is its name as plain text and its icon is the TabItem's Icon, so a
              screen reader names the tab by the text it shows. Avalonia names a tab from
              AutomationProperties.Name, then from the TextBlock its header shows, then from the
@@ -126,7 +137,7 @@
                                       Width="14" Height="14"/>
                         </TabItem.Icon>
                         <DockPanel HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
-                            <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,4,Auto" Margin="0,6,0,6">
+                            <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,4,Auto,8,*" Margin="0,6,0,6">
                                 <Button Classes="icon"
                                         Grid.Column="0"
                                         Command="{Binding DownloadNowCommand}"
@@ -143,71 +154,80 @@
                                     <PathIcon Data="M11 11V5H13V11H19V13H13V19H11V13H5V11H11Z"
                                               Width="12" Height="12"/>
                                 </Button>
+                                <v:SearchBox Grid.Column="4"
+                                             DataContext="{Binding SourcesSearch}"
+                                             Results="{Binding #SourcesListBox}"/>
                             </Grid>
-                            <ListBox AutomationProperties.Name="Wallpaper Sources"
-                                     ItemsSource="{Binding Sources}"
-                                     SelectedItem="{Binding SelectedSource}"
-                                     Background="#1E1E1E"
-                                     BorderBrush="#555"
-                                     BorderThickness="1"
-                                     DoubleTapped="SourceList_DoubleTapped">
-                                <!-- A plain StackPanel keeps each row at its place in the list, so a
-                                     screen reader hears the rows in screen order. ListBox's default
-                                     VirtualizingStackPanel holds rows in the order it built them, and
-                                     Avalonia's accessibility reads that order: after an add it read
-                                     the list backwards (issue #243). The list holds a few rows, so
-                                     virtualizing gains nothing. -->
-                                <ListBox.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <StackPanel/>
-                                    </ItemsPanelTemplate>
-                                </ListBox.ItemsPanel>
-                                <!-- Without a name a row is announced as its view model's type name -->
-                                <ListBox.Styles>
-                                    <Style Selector="ListBoxItem" x:DataType="vm:SourceItem">
-                                        <Setter Property="AutomationProperties.Name" Value="{Binding Name}"/>
-                                    </Style>
-                                </ListBox.Styles>
-                                <ListBox.ItemTemplate>
-                                    <DataTemplate>
-                                        <Grid ColumnDefinitions="Auto,8,*,4,Auto,4,Auto" Margin="2,4">
-                                            <CheckBox Grid.Column="0"
-                                                      AutomationProperties.Name="{Binding Name}"
-                                                      IsChecked="{Binding IsEnabled, Mode=TwoWay}"
-                                                      VerticalAlignment="Top"
-                                                      Margin="0,2,0,0"/>
-                                            <StackPanel Grid.Column="2" Spacing="2">
-                                                <TextBlock Text="{Binding Name}"
-                                                           FontWeight="SemiBold"/>
-                                                <TextBlock Text="{Binding Url}"
-                                                           FontSize="11"
-                                                           Opacity="0.5"
-                                                           TextTrimming="CharacterEllipsis"/>
-                                                <TextBlock Text="{Binding CronExpression}"
-                                                           FontSize="11"
-                                                           Opacity="0.5"
-                                                           FontFamily="Consolas,Courier New,monospace"/>
-                                            </StackPanel>
-                                            <Button Classes="icon"
-                                                    Grid.Column="4"
-                                                    Command="{Binding EditCommand}"
-                                                    ToolTip.Tip="Edit this wallpaper source"
-                                                    Padding="4,2" VerticalAlignment="Center">
-                                                <PathIcon Data="M3 17.25V21H6.75L17.81 9.94L14.06 6.19L3 17.25ZM20.71 7.04C21.1 6.65 21.1 6.02 20.71 5.63L18.37 3.29C17.98 2.9 17.35 2.9 16.96 3.29L15.13 5.12L18.88 8.87L20.71 7.04Z"
-                                                          Width="10" Height="10"/>
-                                            </Button>
-                                            <Button Classes="icon"
-                                                    Grid.Column="6"
-                                                    Command="{Binding DeleteCommand}"
-                                                    ToolTip.Tip="Delete this source"
-                                                    Padding="4,2" VerticalAlignment="Center">
-                                                <PathIcon Data="M9 3H15L16 4H20V6H4V4H8L9 3ZM5 7H19L18.1 20.1C18 21.2 17.1 22 16 22H8C6.9 22 6 21.2 5.9 20.1L5 7Z"
-                                                          Width="10" Height="10" Foreground="#E06C75"/>
-                                            </Button>
-                                        </Grid>
-                                    </DataTemplate>
-                                </ListBox.ItemTemplate>
-                            </ListBox>
+                            <Panel>
+                                <ListBox x:Name="SourcesListBox"
+                                         AutomationProperties.Name="Wallpaper Sources"
+                                         ItemsSource="{Binding Sources}"
+                                         SelectedItem="{Binding SelectedSource}"
+                                         Background="#1E1E1E"
+                                         BorderBrush="#555"
+                                         BorderThickness="1"
+                                         DoubleTapped="SourceList_DoubleTapped">
+                                    <!-- A plain StackPanel keeps each row at its place in the list, so a
+                                         screen reader hears the rows in screen order. ListBox's default
+                                         VirtualizingStackPanel holds rows in the order it built them, and
+                                         Avalonia's accessibility reads that order: after an add it read
+                                         the list backwards (issue #243). The list holds a few rows, so
+                                         virtualizing gains nothing. -->
+                                    <ListBox.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel/>
+                                        </ItemsPanelTemplate>
+                                    </ListBox.ItemsPanel>
+                                    <!-- Without a name a row is announced as its view model's type name -->
+                                    <ListBox.Styles>
+                                        <Style Selector="ListBoxItem" x:DataType="vm:SourceItem">
+                                            <Setter Property="AutomationProperties.Name" Value="{Binding Name}"/>
+                                        </Style>
+                                    </ListBox.Styles>
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid ColumnDefinitions="Auto,8,*,4,Auto,4,Auto" Margin="2,4">
+                                                <CheckBox Grid.Column="0"
+                                                          AutomationProperties.Name="{Binding Name}"
+                                                          IsChecked="{Binding IsEnabled, Mode=TwoWay}"
+                                                          VerticalAlignment="Top"
+                                                          Margin="0,2,0,0"/>
+                                                <StackPanel Grid.Column="2" Spacing="2">
+                                                    <TextBlock Text="{Binding Name}"
+                                                               FontWeight="SemiBold"/>
+                                                    <TextBlock Text="{Binding Url}"
+                                                               FontSize="11"
+                                                               Opacity="0.5"
+                                                               TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock Text="{Binding CronExpression}"
+                                                               FontSize="11"
+                                                               Opacity="0.5"
+                                                               FontFamily="Consolas,Courier New,monospace"/>
+                                                </StackPanel>
+                                                <Button Classes="icon"
+                                                        Grid.Column="4"
+                                                        Command="{Binding EditCommand}"
+                                                        ToolTip.Tip="Edit this wallpaper source"
+                                                        Padding="4,2" VerticalAlignment="Center">
+                                                    <PathIcon Data="M3 17.25V21H6.75L17.81 9.94L14.06 6.19L3 17.25ZM20.71 7.04C21.1 6.65 21.1 6.02 20.71 5.63L18.37 3.29C17.98 2.9 17.35 2.9 16.96 3.29L15.13 5.12L18.88 8.87L20.71 7.04Z"
+                                                              Width="10" Height="10"/>
+                                                </Button>
+                                                <Button Classes="icon"
+                                                        Grid.Column="6"
+                                                        Command="{Binding DeleteCommand}"
+                                                        ToolTip.Tip="Delete this source"
+                                                        Padding="4,2" VerticalAlignment="Center">
+                                                    <PathIcon Data="M9 3H15L16 4H20V6H4V4H8L9 3ZM5 7H19L18.1 20.1C18 21.2 17.1 22 16 22H8C6.9 22 6 21.2 5.9 20.1L5 7Z"
+                                                              Width="10" Height="10" Foreground="#E06C75"/>
+                                                </Button>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                                <TextBlock Classes="noMatches"
+                                           Text="{Binding SourcesSearch.NoMatchesText}"
+                                           IsVisible="{Binding SourcesSearch.HasNoMatches}"/>
+                            </Panel>
                         </DockPanel>
                     </TabItem>
 
@@ -218,78 +238,87 @@
                                       Width="14" Height="14"/>
                         </TabItem.Icon>
                         <DockPanel HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
-                            <ScrollViewer HorizontalScrollBarVisibility="Disabled"
-                                          VerticalScrollBarVisibility="Auto">
-                                <!-- Same card as the Gallery; thumbnails load and free through the same handlers -->
-                                <ItemsControl x:Name="FavoritesItemsControl"
-                                              AutomationProperties.Name="Favorites"
-                                              ItemsSource="{Binding FavoriteWallpapers}"
-                                              ContainerPrepared="OnGalleryContainerPrepared"
-                                              ContainerClearing="OnGalleryContainerClearing">
-                                    <!-- Virtualizes like VirtualizingStackPanel, and a screen reader
-                                         hears the cards in screen order after scrolling back up
-                                         (issue #259) -->
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <v:ScreenOrderVirtualizingStackPanel Orientation="Vertical"/>
-                                        </ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate x:DataType="vm:GalleryItem">
-                                            <Border Margin="0,2"
-                                                    Background="#222222"
-                                                    CornerRadius="4"
-                                                    ClipToBounds="True"
-                                                    BorderBrush="#383838"
-                                                    BorderThickness="1">
-                                                <Grid RowDefinitions="Auto,Auto">
-                                                    <!-- The picture in a 16:9 box as wide as the card, at most 280px tall: every card is
-                                                         the same height before and after its thumbnail loads, so the list keeps its place -->
-                                                    <v:PictureFrame Grid.Row="0" MaxHeight="280" ClipToBounds="True">
-                                                        <Grid>
-                                                            <Border Background="#2A2A2A"
-                                                                    IsVisible="{Binding Thumbnail, Converter={x:Static ObjectConverters.IsNull}}">
-                                                                <PathIcon Data="M21 19V5C21 3.9 20.1 3 19 3H5C3.9 3 3 3.9 3 5V19C3 20.1 3.9 21 5 21H19C20.1 21 21 20.1 21 19ZM8.5 13.5L11 16.51L14.5 12L19 18H5L8.5 13.5Z"
-                                                                          Width="28" Height="28" Opacity="0.2"
-                                                                          MinWidth="80" MinHeight="60"/>
-                                                            </Border>
-                                                            <Image Source="{Binding Thumbnail}"
-                                                                   AutomationProperties.Name="{Binding DisplayName}"
-                                                                   Stretch="Uniform"
-                                                                   HorizontalAlignment="Center"
-                                                                   IsVisible="{Binding Thumbnail, Converter={x:Static ObjectConverters.IsNotNull}}"/>
-                                                            <!-- Buttons: Set as current, Remove from favorites -->
-                                                            <StackPanel HorizontalAlignment="Left" VerticalAlignment="Bottom"
-                                                                        Spacing="4" Margin="6,0,0,6">
-                                                                <Button Classes="icon"
-                                                                        Command="{Binding SetAsCurrentCommand}"
-                                                                        Padding="6" ToolTip.Tip="Set as current wallpaper"
-                                                                        HorizontalContentAlignment="Center">
-                                                                    <PathIcon Data="M8 5V19L19 12Z" Width="14" Height="14"/>
-                                                                </Button>
-                                                                <Button Classes="icon"
-                                                                        Command="{Binding ToggleFavoriteCommand}"
-                                                                        Padding="6" ToolTip.Tip="Remove from favorites"
-                                                                        HorizontalContentAlignment="Center">
-                                                                    <PathIcon Data="M19 6.41L17.59 5L12 10.59L6.41 5L5 6.41L10.59 12L5 17.59L6.41 19L12 13.41L17.59 19L19 17.59L13.41 12Z"
-                                                                              Width="14" Height="14"/>
-                                                                </Button>
-                                                            </StackPanel>
-                                                        </Grid>
-                                                    </v:PictureFrame>
-                                                    <!-- Title -->
-                                                    <TextBlock Grid.Row="1"
-                                                               Text="{Binding DisplayName}"
-                                                               FontSize="10" Padding="4,3"
-                                                               TextTrimming="CharacterEllipsis"
-                                                               TextAlignment="Center"
-                                                               ToolTip.Tip="{Binding DisplayName}"/>
-                                                </Grid>
-                                            </Border>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </ScrollViewer>
+                            <v:SearchBox DockPanel.Dock="Top" Margin="0,6,0,6"
+                                         DataContext="{Binding FavoritesSearch}"
+                                         Results="{Binding #FavoritesScroller}"/>
+                            <Panel>
+                                <ScrollViewer x:Name="FavoritesScroller"
+                                              HorizontalScrollBarVisibility="Disabled"
+                                              VerticalScrollBarVisibility="Auto">
+                                    <!-- Same card as the Gallery; thumbnails load and free through the same handlers -->
+                                    <ItemsControl x:Name="FavoritesItemsControl"
+                                                  AutomationProperties.Name="Favorites"
+                                                  ItemsSource="{Binding FavoriteWallpapers}"
+                                                  ContainerPrepared="OnGalleryContainerPrepared"
+                                                  ContainerClearing="OnGalleryContainerClearing">
+                                        <!-- Virtualizes like VirtualizingStackPanel, and a screen reader
+                                             hears the cards in screen order after scrolling back up
+                                             (issue #259) -->
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <v:ScreenOrderVirtualizingStackPanel Orientation="Vertical"/>
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:GalleryItem">
+                                                <Border Margin="0,2"
+                                                        Background="#222222"
+                                                        CornerRadius="4"
+                                                        ClipToBounds="True"
+                                                        BorderBrush="#383838"
+                                                        BorderThickness="1">
+                                                    <Grid RowDefinitions="Auto,Auto">
+                                                        <!-- The picture in a 16:9 box as wide as the card, at most 280px tall: every card is
+                                                             the same height before and after its thumbnail loads, so the list keeps its place -->
+                                                        <v:PictureFrame Grid.Row="0" MaxHeight="280" ClipToBounds="True">
+                                                            <Grid>
+                                                                <Border Background="#2A2A2A"
+                                                                        IsVisible="{Binding Thumbnail, Converter={x:Static ObjectConverters.IsNull}}">
+                                                                    <PathIcon Data="M21 19V5C21 3.9 20.1 3 19 3H5C3.9 3 3 3.9 3 5V19C3 20.1 3.9 21 5 21H19C20.1 21 21 20.1 21 19ZM8.5 13.5L11 16.51L14.5 12L19 18H5L8.5 13.5Z"
+                                                                              Width="28" Height="28" Opacity="0.2"
+                                                                              MinWidth="80" MinHeight="60"/>
+                                                                </Border>
+                                                                <Image Source="{Binding Thumbnail}"
+                                                                       AutomationProperties.Name="{Binding DisplayName}"
+                                                                       Stretch="Uniform"
+                                                                       HorizontalAlignment="Center"
+                                                                       IsVisible="{Binding Thumbnail, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                                                                <!-- Buttons: Set as current, Remove from favorites -->
+                                                                <StackPanel HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                                                                            Spacing="4" Margin="6,0,0,6">
+                                                                    <Button Classes="icon"
+                                                                            Command="{Binding SetAsCurrentCommand}"
+                                                                            Padding="6" ToolTip.Tip="Set as current wallpaper"
+                                                                            HorizontalContentAlignment="Center">
+                                                                        <PathIcon Data="M8 5V19L19 12Z" Width="14" Height="14"/>
+                                                                    </Button>
+                                                                    <Button Classes="icon"
+                                                                            Command="{Binding ToggleFavoriteCommand}"
+                                                                            Padding="6" ToolTip.Tip="Remove from favorites"
+                                                                            HorizontalContentAlignment="Center">
+                                                                        <PathIcon Data="M19 6.41L17.59 5L12 10.59L6.41 5L5 6.41L10.59 12L5 17.59L6.41 19L12 13.41L17.59 19L19 17.59L13.41 12Z"
+                                                                                  Width="14" Height="14"/>
+                                                                    </Button>
+                                                                </StackPanel>
+                                                            </Grid>
+                                                        </v:PictureFrame>
+                                                        <!-- Title -->
+                                                        <TextBlock Grid.Row="1"
+                                                                   Text="{Binding DisplayName}"
+                                                                   FontSize="10" Padding="4,3"
+                                                                   TextTrimming="CharacterEllipsis"
+                                                                   TextAlignment="Center"
+                                                                   ToolTip.Tip="{Binding DisplayName}"/>
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                                <TextBlock Classes="noMatches"
+                                           Text="{Binding FavoritesSearch.NoMatchesText}"
+                                           IsVisible="{Binding FavoritesSearch.HasNoMatches}"/>
+                            </Panel>
                         </DockPanel>
                     </TabItem>
 
@@ -300,7 +329,7 @@
                                       Width="14" Height="14"/>
                         </TabItem.Icon>
                         <DockPanel HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
-                            <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto" Margin="0,6,0,6">
+                            <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,8,*" Margin="0,6,0,6">
                                 <Button Classes="icon"
                                         Grid.Column="0"
                                         Command="{Binding LoadGalleryCommand}"
@@ -309,100 +338,109 @@
                                     <PathIcon Data="M12 6V9L16 5L12 1V4C7.58 4 4 7.58 4 12C4 13.57 4.46 15.03 5.24 16.26L6.7 14.8C6.25 13.97 6 13.01 6 12C6 8.69 8.69 6 12 6ZM18.76 7.74L17.3 9.2C17.74 10.04 18 10.99 18 12C18 15.31 15.31 18 12 18V15L8 19L12 23V20C16.42 20 20 16.42 20 12C20 10.43 19.54 8.97 18.76 7.74Z"
                                               Width="12" Height="12"/>
                                 </Button>
+                                <v:SearchBox Grid.Column="2"
+                                             DataContext="{Binding GallerySearch}"
+                                             Results="{Binding #GalleryScroller}"/>
                             </Grid>
-                            <ScrollViewer HorizontalScrollBarVisibility="Disabled"
-                                          VerticalScrollBarVisibility="Auto">
-                                <ItemsControl x:Name="GalleryItemsControl"
-                                              AutomationProperties.Name="Gallery"
-                                              ItemsSource="{Binding GalleryItems}"
-                                              ContainerPrepared="OnGalleryContainerPrepared"
-                                              ContainerClearing="OnGalleryContainerClearing">
-                                    <!-- Virtualizes like VirtualizingStackPanel, and a screen reader
-                                         hears the cards in screen order after scrolling back up
-                                         (issue #259) -->
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <v:ScreenOrderVirtualizingStackPanel Orientation="Vertical"/>
-                                        </ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate x:DataType="vm:GalleryItem">
-                                            <Border Margin="0,2"
-                                                    Background="#222222"
-                                                    CornerRadius="4"
-                                                    ClipToBounds="True"
-                                                    BorderBrush="#383838"
-                                                    BorderThickness="1">
-                                                <Grid RowDefinitions="Auto,Auto">
-                                                    <!-- The picture in a 16:9 box as wide as the card, at most 280px tall: every card is
-                                                         the same height before and after its thumbnail loads, so the list keeps its place -->
-                                                    <v:PictureFrame Grid.Row="0" MaxHeight="280" ClipToBounds="True">
-                                                        <Grid>
-                                                            <Border Background="#2A2A2A"
-                                                                    IsVisible="{Binding Thumbnail, Converter={x:Static ObjectConverters.IsNull}}">
-                                                                <PathIcon Data="M21 19V5C21 3.9 20.1 3 19 3H5C3.9 3 3 3.9 3 5V19C3 20.1 3.9 21 5 21H19C20.1 21 21 20.1 21 19ZM8.5 13.5L11 16.51L14.5 12L19 18H5L8.5 13.5Z"
-                                                                          Width="28" Height="28" Opacity="0.2"
-                                                                          MinWidth="80" MinHeight="60"/>
-                                                            </Border>
-                                                            <Image Source="{Binding Thumbnail}"
-                                                                   AutomationProperties.Name="{Binding DisplayName}"
-                                                                   Stretch="Uniform"
-                                                                   HorizontalAlignment="Center"
-                                                                   IsVisible="{Binding Thumbnail, Converter={x:Static ObjectConverters.IsNotNull}}"/>
-                                                            <Border Background="#AA660000" IsVisible="{Binding IsBanned}"/>
-                                                            <!-- Left buttons: Set as current, Toggle favorite -->
-                                                            <StackPanel HorizontalAlignment="Left" VerticalAlignment="Bottom"
-                                                                        Spacing="4" Margin="6,0,0,6">
-                                                                <Button Classes="icon"
-                                                                        Command="{Binding SetAsCurrentCommand}"
-                                                                        Padding="6" ToolTip.Tip="Set as current wallpaper"
-                                                                        HorizontalContentAlignment="Center">
-                                                                    <PathIcon Data="M8 5V19L19 12Z" Width="14" Height="14"/>
-                                                                </Button>
-                                                                <Button Classes="icon"
-                                                                        Command="{Binding ToggleFavoriteCommand}"
-                                                                        Padding="6" ToolTip.Tip="Toggle favorite"
-                                                                        HorizontalContentAlignment="Center">
-                                                                    <PathIcon Data="M12 21.35L10.55 20.03C5.4 15.36 2 12.28 2 8.5C2 5.42 4.42 3 7.5 3C9.24 3 10.91 3.81 12 5.09C13.09 3.81 14.76 3 16.5 3C19.58 3 22 5.42 22 8.5C22 12.28 18.6 15.36 13.45 20.03L12 21.35Z"
-                                                                              Width="14" Height="14"
-                                                                              Foreground="{Binding IsFavorite, Converter={StaticResource FavoriteColorConverter}}"/>
-                                                                </Button>
-                                                            </StackPanel>
-                                                            <!-- Right buttons: Toggle ban, Delete -->
-                                                            <StackPanel HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                                                                        Spacing="4" Margin="0,0,6,6">
-                                                                <Button Classes="icon"
-                                                                        Command="{Binding ToggleBanCommand}"
-                                                                        Padding="6" ToolTip.Tip="Ban/unban from rotation"
-                                                                        HorizontalContentAlignment="Center">
-                                                                    <PathIcon Data="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.42 0-8-3.58-8-8 0-1.85.63-3.55 1.69-4.9L16.9 18.31C15.55 19.37 13.85 20 12 20zm6.31-3.1L7.1 5.69C8.45 4.63 10.15 4 12 4c4.42 0 8 3.58 8 8 0 1.85-.63 3.55-1.69 4.9z"
-                                                                              Width="14" Height="14"
-                                                                              Foreground="{Binding IsBanned, Converter={StaticResource BanColorConverter}}"/>
-                                                                </Button>
-                                                                <Button Classes="icon"
-                                                                        Command="{Binding DeleteCommand}"
-                                                                        Padding="6" ToolTip.Tip="Delete from disk"
-                                                                        HorizontalContentAlignment="Center">
-                                                                    <PathIcon Data="M9 3H15L16 4H20V6H4V4H8L9 3ZM5 7H19L18.1 20.1C18 21.2 17.1 22 16 22H8C6.9 22 6 21.2 5.9 20.1L5 7Z"
-                                                                              Width="14" Height="14"
-                                                                              Foreground="#E06C75"/>
-                                                                </Button>
-                                                            </StackPanel>
-                                                        </Grid>
-                                                    </v:PictureFrame>
-                                                    <!-- Title -->
-                                                    <TextBlock Grid.Row="1"
-                                                               Text="{Binding DisplayName}"
-                                                               FontSize="10" Padding="4,3"
-                                                               TextTrimming="CharacterEllipsis"
-                                                               TextAlignment="Center"
-                                                               ToolTip.Tip="{Binding DisplayName}"/>
-                                                </Grid>
-                                            </Border>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </ScrollViewer>
+                            <Panel>
+                                <ScrollViewer x:Name="GalleryScroller"
+                                              HorizontalScrollBarVisibility="Disabled"
+                                              VerticalScrollBarVisibility="Auto">
+                                    <ItemsControl x:Name="GalleryItemsControl"
+                                                  AutomationProperties.Name="Gallery"
+                                                  ItemsSource="{Binding GalleryItems}"
+                                                  ContainerPrepared="OnGalleryContainerPrepared"
+                                                  ContainerClearing="OnGalleryContainerClearing">
+                                        <!-- Virtualizes like VirtualizingStackPanel, and a screen reader
+                                             hears the cards in screen order after scrolling back up
+                                             (issue #259) -->
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <v:ScreenOrderVirtualizingStackPanel Orientation="Vertical"/>
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:GalleryItem">
+                                                <Border Margin="0,2"
+                                                        Background="#222222"
+                                                        CornerRadius="4"
+                                                        ClipToBounds="True"
+                                                        BorderBrush="#383838"
+                                                        BorderThickness="1">
+                                                    <Grid RowDefinitions="Auto,Auto">
+                                                        <!-- The picture in a 16:9 box as wide as the card, at most 280px tall: every card is
+                                                             the same height before and after its thumbnail loads, so the list keeps its place -->
+                                                        <v:PictureFrame Grid.Row="0" MaxHeight="280" ClipToBounds="True">
+                                                            <Grid>
+                                                                <Border Background="#2A2A2A"
+                                                                        IsVisible="{Binding Thumbnail, Converter={x:Static ObjectConverters.IsNull}}">
+                                                                    <PathIcon Data="M21 19V5C21 3.9 20.1 3 19 3H5C3.9 3 3 3.9 3 5V19C3 20.1 3.9 21 5 21H19C20.1 21 21 20.1 21 19ZM8.5 13.5L11 16.51L14.5 12L19 18H5L8.5 13.5Z"
+                                                                              Width="28" Height="28" Opacity="0.2"
+                                                                              MinWidth="80" MinHeight="60"/>
+                                                                </Border>
+                                                                <Image Source="{Binding Thumbnail}"
+                                                                       AutomationProperties.Name="{Binding DisplayName}"
+                                                                       Stretch="Uniform"
+                                                                       HorizontalAlignment="Center"
+                                                                       IsVisible="{Binding Thumbnail, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                                                                <Border Background="#AA660000" IsVisible="{Binding IsBanned}"/>
+                                                                <!-- Left buttons: Set as current, Toggle favorite -->
+                                                                <StackPanel HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                                                                            Spacing="4" Margin="6,0,0,6">
+                                                                    <Button Classes="icon"
+                                                                            Command="{Binding SetAsCurrentCommand}"
+                                                                            Padding="6" ToolTip.Tip="Set as current wallpaper"
+                                                                            HorizontalContentAlignment="Center">
+                                                                        <PathIcon Data="M8 5V19L19 12Z" Width="14" Height="14"/>
+                                                                    </Button>
+                                                                    <Button Classes="icon"
+                                                                            Command="{Binding ToggleFavoriteCommand}"
+                                                                            Padding="6" ToolTip.Tip="Toggle favorite"
+                                                                            HorizontalContentAlignment="Center">
+                                                                        <PathIcon Data="M12 21.35L10.55 20.03C5.4 15.36 2 12.28 2 8.5C2 5.42 4.42 3 7.5 3C9.24 3 10.91 3.81 12 5.09C13.09 3.81 14.76 3 16.5 3C19.58 3 22 5.42 22 8.5C22 12.28 18.6 15.36 13.45 20.03L12 21.35Z"
+                                                                                  Width="14" Height="14"
+                                                                                  Foreground="{Binding IsFavorite, Converter={StaticResource FavoriteColorConverter}}"/>
+                                                                    </Button>
+                                                                </StackPanel>
+                                                                <!-- Right buttons: Toggle ban, Delete -->
+                                                                <StackPanel HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                                                            Spacing="4" Margin="0,0,6,6">
+                                                                    <Button Classes="icon"
+                                                                            Command="{Binding ToggleBanCommand}"
+                                                                            Padding="6" ToolTip.Tip="Ban/unban from rotation"
+                                                                            HorizontalContentAlignment="Center">
+                                                                        <PathIcon Data="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.42 0-8-3.58-8-8 0-1.85.63-3.55 1.69-4.9L16.9 18.31C15.55 19.37 13.85 20 12 20zm6.31-3.1L7.1 5.69C8.45 4.63 10.15 4 12 4c4.42 0 8 3.58 8 8 0 1.85-.63 3.55-1.69 4.9z"
+                                                                                  Width="14" Height="14"
+                                                                                  Foreground="{Binding IsBanned, Converter={StaticResource BanColorConverter}}"/>
+                                                                    </Button>
+                                                                    <Button Classes="icon"
+                                                                            Command="{Binding DeleteCommand}"
+                                                                            Padding="6" ToolTip.Tip="Delete from disk"
+                                                                            HorizontalContentAlignment="Center">
+                                                                        <PathIcon Data="M9 3H15L16 4H20V6H4V4H8L9 3ZM5 7H19L18.1 20.1C18 21.2 17.1 22 16 22H8C6.9 22 6 21.2 5.9 20.1L5 7Z"
+                                                                                  Width="14" Height="14"
+                                                                                  Foreground="#E06C75"/>
+                                                                    </Button>
+                                                                </StackPanel>
+                                                            </Grid>
+                                                        </v:PictureFrame>
+                                                        <!-- Title -->
+                                                        <TextBlock Grid.Row="1"
+                                                                   Text="{Binding DisplayName}"
+                                                                   FontSize="10" Padding="4,3"
+                                                                   TextTrimming="CharacterEllipsis"
+                                                                   TextAlignment="Center"
+                                                                   ToolTip.Tip="{Binding DisplayName}"/>
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                                <TextBlock Classes="noMatches"
+                                           Text="{Binding GallerySearch.NoMatchesText}"
+                                           IsVisible="{Binding GallerySearch.HasNoMatches}"/>
+                            </Panel>
                         </DockPanel>
                     </TabItem>
                 </TabControl>

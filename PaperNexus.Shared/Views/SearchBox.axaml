@@ -10,9 +10,16 @@
              x:Class="PaperNexus.Views.SearchBox"
              x:DataType="vm:SearchableList">
 
+    <!-- The placeholder is the box's only words, so it is drawn in a gray that reads (6:1 or more
+         on the box). Fluent's is half see-through, 2.3:1 to 2.5:1 measured here. -->
+    <UserControl.Resources>
+        <x:Double x:Key="TextControlPlaceholderOpacity">1</x:Double>
+    </UserControl.Resources>
+
     <TextBox x:Name="Box"
              Text="{Binding SearchText}"
              PlaceholderText="{Binding SearchLabel}"
+             PlaceholderForeground="#A0A0A0"
              AutomationProperties.Name="{Binding SearchLabel}"
              FontSize="{Binding $parent[views:SearchBox].FontSize}"
              MinHeight="{Binding $parent[views:SearchBox].ButtonSize}"

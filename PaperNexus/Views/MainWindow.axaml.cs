@@ -97,6 +97,8 @@ public partial class MainWindow : Window
         MinimizeToTraySettings.DataContext = _desktopSettings;
         AutoUpdateSettings.DataContext = _desktopSettings;
         DataContext = viewModel;
+        // Tunnel, so Esc skips a playing egg before a search box can take the key to empty itself
+        AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
         // Use the tunnel phase so Shift+Click can be intercepted before the button's own handler fires
         UpdateButton.AddHandler(InputElement.PointerPressedEvent, OnUpdateButtonPointerPressed, RoutingStrategies.Tunnel);
     }
@@ -163,20 +165,21 @@ public partial class MainWindow : Window
             vm.CheckForUpdatesForceCommand.Execute(null);
     }
 
+    // Esc closes a playing overlay before anything else looks at the key.
+    private void OnPreviewKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape || !EggOverlay.IsPlaying)
+            return;
+        EggOverlay.Dismiss();
+        e.Handled = true;
+    }
+
     // Implements the Konami Code easter egg. The sequence matching lives in KonamiSequence
     // so it can be unit tested without driving a window; this override only supplies keys
     // and shows the reward.
     protected override async void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
-
-        // Esc closes a playing overlay before anything else looks at the key.
-        if (e.Key == Key.Escape && EggOverlay.IsPlaying)
-        {
-            EggOverlay.Dismiss();
-            e.Handled = true;
-            return;
-        }
 
         if (!_konami.Advance(e.Key.ToString()))
             return;
