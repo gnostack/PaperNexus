@@ -2,8 +2,8 @@
      picture, newest first, one card per row filling the width with its title beneath. The buttons
      sit on the picture's bottom corners as on the desktop's card: set as current and the heart on
      the left, ban and delete on the right. A banned picture is tinted red. Only the cards near the
-     screen are built, and each card's thumbnail is loaded when it is built and released when it is
-     cleared. -->
+     screen are built, and each card's thumbnail is loaded once the list is laid out and released
+     when the card is cleared (CardThumbnails). -->
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:PaperNexus.ViewModels"
