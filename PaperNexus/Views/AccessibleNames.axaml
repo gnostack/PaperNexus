@@ -1,0 +1,35 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- What a screen reader says for the desktop's controls, in every window (issue #267). The
+         rules for naming a control are "Accessible names" in docs/ui-style-guide.md.
+
+         Desktop only: Avalonia's Android accessibility says the class name as the kind of
+         control, so the phone must keep it. -->
+
+    <!-- Avalonia's Linux accessibility says a control's class name when the control has no name,
+         so every layout panel was announced as "Grid" or "Border" (Avalonia 12.2.2,
+         AtSpiNode.GetAccessibleName). With no class name it says nothing for them. ":is" also
+         matches the classes derived from Control; a plain "Control" matches none of them. -->
+    <Style Selector=":is(Control)">
+        <Setter Property="AutomationProperties.ClassNameOverride" Value=""/>
+    </Style>
+
+    <!-- A button that shows only an icon is named by its tooltip. A button that shows text has no
+         "icon" class and keeps its text as its name. -->
+    <Style Selector="Button.icon">
+        <Setter Property="AutomationProperties.Name" Value="{Binding $self.(ToolTip.Tip)}"/>
+    </Style>
+
+    <!-- Typing in a number box happens in the text box inside it, which takes the number box's
+         name. Its two arrows show no words. -->
+    <Style Selector="NumericUpDown /template/ TextBox#PART_TextBox">
+        <Setter Property="AutomationProperties.LabeledBy" Value="{Binding $parent[NumericUpDown]}"/>
+    </Style>
+    <Style Selector="ButtonSpinner /template/ RepeatButton#PART_IncreaseButton">
+        <Setter Property="AutomationProperties.Name" Value="Increase"/>
+    </Style>
+    <Style Selector="ButtonSpinner /template/ RepeatButton#PART_DecreaseButton">
+        <Setter Property="AutomationProperties.Name" Value="Decrease"/>
+    </Style>
+</Styles>

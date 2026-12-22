@@ -54,14 +54,16 @@
                 <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,14">
                     <Grid ColumnDefinitions="Auto,4,Auto,4,Auto">
                         <TextBlock Grid.Column="0" Text="Current Wallpaper" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                        <Button Grid.Column="2"
+                        <Button Classes="icon"
+                                Grid.Column="2"
                                 Command="{Binding NextWallpaperCommand}"
                                 ToolTip.Tip="Switch to next wallpaper"
                                 Padding="8,4">
                             <PathIcon Data="M6 18L14.5 12L6 6V18ZM16 6V18H18V6H16Z"
                                       Width="12" Height="12"/>
                         </Button>
-                        <Button Grid.Column="4"
+                        <Button Classes="icon"
+                                Grid.Column="4"
                                 Command="{Binding RandomWallpaperCommand}"
                                 ToolTip.Tip="Switch to random wallpaper"
                                 Padding="8,4">
@@ -90,7 +92,8 @@
                                    MaxHeight="170"/>
                             <StackPanel HorizontalAlignment="Right" VerticalAlignment="Bottom"
                                         Orientation="Horizontal" Spacing="4" Margin="0,0,4,4">
-                                <Button Command="{Binding ToggleFavoriteCommand}"
+                                <Button Classes="icon"
+                                        Command="{Binding ToggleFavoriteCommand}"
                                         IsEnabled="{Binding CurrentWallpaperPath, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                         ToolTip.Tip="Toggle favorite"
                                         Padding="5,4">
@@ -98,7 +101,8 @@
                                               Width="12" Height="12"
                                               Foreground="{Binding IsCurrentWallpaperFavorited, Converter={StaticResource FavoriteColorConverter}}"/>
                                 </Button>
-                                <Button Click="DeleteWallpaper_Click"
+                                <Button Classes="icon"
+                                        Click="DeleteWallpaper_Click"
                                         IsEnabled="{Binding CurrentWallpaperPath, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                         ToolTip.Tip="Delete current wallpaper"
                                         Padding="5,4">
@@ -120,14 +124,16 @@
                         </TabItem.Icon>
                         <DockPanel HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
                             <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,4,Auto" Margin="0,6,0,6">
-                                <Button Grid.Column="0"
+                                <Button Classes="icon"
+                                        Grid.Column="0"
                                         Command="{Binding DownloadNowCommand}"
                                         ToolTip.Tip="Download wallpapers from all enabled sources now"
                                         Padding="8,4">
                                     <PathIcon Data="M5 20H19V18H5V20ZM19 9H15V3H9V9H5L12 16L19 9Z"
                                               Width="12" Height="12"/>
                                 </Button>
-                                <Button Grid.Column="2"
+                                <Button Classes="icon"
+                                        Grid.Column="2"
                                         Click="AddSource_Click"
                                         ToolTip.Tip="Add a new wallpaper source"
                                         Padding="8,4">
@@ -171,14 +177,16 @@
                                                            Opacity="0.5"
                                                            FontFamily="Consolas,Courier New,monospace"/>
                                             </StackPanel>
-                                            <Button Grid.Column="4"
+                                            <Button Classes="icon"
+                                                    Grid.Column="4"
                                                     Command="{Binding EditCommand}"
                                                     ToolTip.Tip="Edit this wallpaper source"
                                                     Padding="4,2" VerticalAlignment="Center">
                                                 <PathIcon Data="M3 17.25V21H6.75L17.81 9.94L14.06 6.19L3 17.25ZM20.71 7.04C21.1 6.65 21.1 6.02 20.71 5.63L18.37 3.29C17.98 2.9 17.35 2.9 16.96 3.29L15.13 5.12L18.88 8.87L20.71 7.04Z"
                                                           Width="10" Height="10"/>
                                             </Button>
-                                            <Button Grid.Column="6"
+                                            <Button Classes="icon"
+                                                    Grid.Column="6"
                                                     Command="{Binding DeleteCommand}"
                                                     ToolTip.Tip="Delete this source"
                                                     Padding="4,2" VerticalAlignment="Center">
@@ -240,12 +248,14 @@
                                                             <!-- Buttons: Set as current, Remove from favorites -->
                                                             <StackPanel HorizontalAlignment="Left" VerticalAlignment="Bottom"
                                                                         Spacing="4" Margin="6,0,0,6">
-                                                                <Button Command="{Binding SetAsCurrentCommand}"
+                                                                <Button Classes="icon"
+                                                                        Command="{Binding SetAsCurrentCommand}"
                                                                         Padding="6" ToolTip.Tip="Set as current wallpaper"
                                                                         HorizontalContentAlignment="Center">
                                                                     <PathIcon Data="M8 5V19L19 12Z" Width="14" Height="14"/>
                                                                 </Button>
-                                                                <Button Command="{Binding ToggleFavoriteCommand}"
+                                                                <Button Classes="icon"
+                                                                        Command="{Binding ToggleFavoriteCommand}"
                                                                         Padding="6" ToolTip.Tip="Remove from favorites"
                                                                         HorizontalContentAlignment="Center">
                                                                     <PathIcon Data="M19 6.41L17.59 5L12 10.59L6.41 5L5 6.41L10.59 12L5 17.59L6.41 19L12 13.41L17.59 19L19 17.59L13.41 12Z"
@@ -278,7 +288,8 @@
                         </TabItem.Icon>
                         <DockPanel HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
                             <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto" Margin="0,6,0,6">
-                                <Button Grid.Column="0"
+                                <Button Classes="icon"
+                                        Grid.Column="0"
                                         Command="{Binding LoadGalleryCommand}"
                                         ToolTip.Tip="Refresh gallery"
                                         Padding="8,4">
@@ -327,12 +338,14 @@
                                                             <!-- Left buttons: Set as current, Toggle favorite -->
                                                             <StackPanel HorizontalAlignment="Left" VerticalAlignment="Bottom"
                                                                         Spacing="4" Margin="6,0,0,6">
-                                                                <Button Command="{Binding SetAsCurrentCommand}"
+                                                                <Button Classes="icon"
+                                                                        Command="{Binding SetAsCurrentCommand}"
                                                                         Padding="6" ToolTip.Tip="Set as current wallpaper"
                                                                         HorizontalContentAlignment="Center">
                                                                     <PathIcon Data="M8 5V19L19 12Z" Width="14" Height="14"/>
                                                                 </Button>
-                                                                <Button Command="{Binding ToggleFavoriteCommand}"
+                                                                <Button Classes="icon"
+                                                                        Command="{Binding ToggleFavoriteCommand}"
                                                                         Padding="6" ToolTip.Tip="Toggle favorite"
                                                                         HorizontalContentAlignment="Center">
                                                                     <PathIcon Data="M12 21.35L10.55 20.03C5.4 15.36 2 12.28 2 8.5C2 5.42 4.42 3 7.5 3C9.24 3 10.91 3.81 12 5.09C13.09 3.81 14.76 3 16.5 3C19.58 3 22 5.42 22 8.5C22 12.28 18.6 15.36 13.45 20.03L12 21.35Z"
@@ -343,14 +356,16 @@
                                                             <!-- Right buttons: Toggle ban, Delete -->
                                                             <StackPanel HorizontalAlignment="Right" VerticalAlignment="Bottom"
                                                                         Spacing="4" Margin="0,0,6,6">
-                                                                <Button Command="{Binding ToggleBanCommand}"
+                                                                <Button Classes="icon"
+                                                                        Command="{Binding ToggleBanCommand}"
                                                                         Padding="6" ToolTip.Tip="Ban/unban from rotation"
                                                                         HorizontalContentAlignment="Center">
                                                                     <PathIcon Data="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.42 0-8-3.58-8-8 0-1.85.63-3.55 1.69-4.9L16.9 18.31C15.55 19.37 13.85 20 12 20zm6.31-3.1L7.1 5.69C8.45 4.63 10.15 4 12 4c4.42 0 8 3.58 8 8 0 1.85-.63 3.55-1.69 4.9z"
                                                                               Width="14" Height="14"
                                                                               Foreground="{Binding IsBanned, Converter={StaticResource BanColorConverter}}"/>
                                                                 </Button>
-                                                                <Button Command="{Binding DeleteCommand}"
+                                                                <Button Classes="icon"
+                                                                        Command="{Binding DeleteCommand}"
                                                                         Padding="6" ToolTip.Tip="Delete from disk"
                                                                         HorizontalContentAlignment="Center">
                                                                     <PathIcon Data="M9 3H15L16 4H20V6H4V4H8L9 3ZM5 7H19L18.1 20.1C18 21.2 17.1 22 16 22H8C6.9 22 6 21.2 5.9 20.1L5 7Z"
@@ -402,7 +417,8 @@
                                             <TextBlock Text="Browse..." VerticalAlignment="Center"/>
                                         </StackPanel>
                                     </Button>
-                                    <Button Grid.Column="4"
+                                    <Button Classes="icon"
+                                            Grid.Column="4"
                                             Command="{Binding OpenFolderCommand}"
                                             IsEnabled="{Binding Folder, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                             ToolTip.Tip="Open folder in your file manager"
@@ -638,7 +654,8 @@
                            Text="{Binding About.Version}"
                            FontSize="10" Opacity="0.35" VerticalAlignment="Bottom"
                            PointerPressed="OnVersionLabelPointerPressed"/>
-                <Button Grid.Column="5"
+                <Button Classes="icon"
+                        Grid.Column="5"
                         x:Name="SecretsButton"
                         Click="OnSecretsClicked"
                         ToolTip.Tip="Secrets - the list of hidden things to find"
@@ -646,7 +663,8 @@
                     <PathIcon Data="M12 2C9.24 2 7 4.24 7 7V9H6C4.9 9 4 9.9 4 11V20C4 21.1 4.9 22 6 22H18C19.1 22 20 21.1 20 20V11C20 9.9 19.1 9 18 9H17V7C17 4.24 14.76 2 12 2ZM12 4C13.66 4 15 5.34 15 7V9H9V7C9 5.34 10.34 4 12 4ZM12 14C13.1 14 14 14.9 14 16C14 17.1 13.1 18 12 18C10.9 18 10 17.1 10 16C10 14.9 10.9 14 12 14Z"
                               Width="14" Height="14"/>
                 </Button>
-                <Button Grid.Column="7"
+                <Button Classes="icon"
+                        Grid.Column="7"
                         x:Name="UpdateButton"
                         Command="{Binding CheckForUpdatesCommand}"
                         ToolTip.Tip="Check for updates (Shift+click to force reinstall)"
@@ -654,13 +672,15 @@
                     <PathIcon Data="M12 6V9L16 5L12 1V4C7.58 4 4 7.58 4 12C4 13.57 4.46 15.03 5.24 16.26L6.7 14.8C6.25 13.97 6 13.01 6 12C6 8.69 8.69 6 12 6ZM18.76 7.74L17.3 9.2C17.74 10.04 18 10.99 18 12C18 15.31 15.31 18 12 18V15L8 19L12 23V20C16.42 20 20 16.42 20 12C20 10.43 19.54 8.97 18.76 7.74Z"
                               Width="14" Height="14"/>
                 </Button>
-                <Button Grid.Column="9" Command="{Binding About.ReportBugCommand}"
+                <Button Classes="icon"
+                        Grid.Column="9" Command="{Binding About.ReportBugCommand}"
                         ToolTip.Tip="Leave feedback on GitHub"
                         Padding="5,2" Opacity="0.6">
                     <PathIcon Data="M20 2H4C2.9 2 2 2.9 2 4V22L6 18H20C21.1 18 22 17.1 22 16V4C22 2.9 21.1 2 20 2ZM20 16H5.17L4 17.17V4H20V16Z"
                               Width="14" Height="14"/>
                 </Button>
-                <Button Grid.Column="11" Command="{Binding About.OpenHomepageCommand}"
+                <Button Classes="icon"
+                        Grid.Column="11" Command="{Binding About.OpenHomepageCommand}"
                         ToolTip.Tip="Open PaperNexus on GitHub"
                         Padding="5,2" Opacity="0.6">
                     <PathIcon Data="M12 2C6.48 2 2 6.48 2 12C2 17.52 6.48 22 12 22C17.52 22 22 17.52 22 12C22 6.48 17.52 2 12 2ZM11 19.93C7.05 19.44 4 16.08 4 12C4 11.38 4.08 10.79 4.21 10.21L9 15V16C9 17.1 9.9 18 11 18V19.93ZM17.9 17.39C17.64 16.58 16.9 16 16 16H15V13C15 12.45 14.55 12 14 12H8V10H10C10.55 10 11 9.55 11 9V7H13C14.1 7 15 6.1 15 5V4.59C17.93 5.77 20 8.65 20 12C20 14.08 19.19 15.98 17.9 17.39Z"
