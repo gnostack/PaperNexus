@@ -1,0 +1,50 @@
+<!-- The box a person types a search in, above each list on both devices (issue #251). Its
+     DataContext is the list's SearchableList. A magnifier marks it on the left, "Search gallery"
+     or the like shows in it while it is empty and is what a screen reader calls it, and a cross on
+     the right empties it once something is typed. The desktop's sizes are the defaults; the
+     phone's are in its SearchBoxStyles.axaml. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PaperNexus.ViewModels"
+             xmlns:views="using:PaperNexus.Views"
+             x:Class="PaperNexus.Views.SearchBox"
+             x:DataType="vm:SearchableList">
+
+    <TextBox x:Name="Box"
+             Text="{Binding SearchText}"
+             PlaceholderText="{Binding SearchLabel}"
+             AutomationProperties.Name="{Binding SearchLabel}"
+             FontSize="{Binding $parent[views:SearchBox].FontSize}"
+             MinHeight="{Binding $parent[views:SearchBox].ButtonSize}"
+             VerticalContentAlignment="Center"
+             TextInputOptions.ContentType="Search"
+             TextInputOptions.ReturnKeyType="Search">
+        <TextBox.InnerLeftContent>
+            <!-- Material Design icon "search" (Google, Apache License 2.0) -->
+            <PathIcon Data="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"
+                      Width="{Binding $parent[views:SearchBox].IconSize}"
+                      Height="{Binding $parent[views:SearchBox].IconSize}"
+                      Margin="8,0,0,0"
+                      Opacity="0.7"/>
+        </TextBox.InnerLeftContent>
+        <TextBox.InnerRightContent>
+            <!-- The cross of the Favorites card's remove button -->
+            <Button x:Name="ClearButton"
+                    Classes="icon"
+                    Click="OnClearClick"
+                    IsVisible="{Binding HasSearchText}"
+                    ToolTip.Tip="Clear search"
+                    Width="{Binding $parent[views:SearchBox].ButtonSize}"
+                    MinHeight="{Binding $parent[views:SearchBox].ButtonSize}"
+                    Padding="0"
+                    Background="Transparent"
+                    HorizontalContentAlignment="Center"
+                    VerticalContentAlignment="Center"
+                    VerticalAlignment="Stretch">
+                <PathIcon Data="M19 6.41L17.59 5L12 10.59L6.41 5L5 6.41L10.59 12L5 17.59L6.41 19L12 13.41L17.59 19L19 17.59L13.41 12Z"
+                          Width="{Binding $parent[views:SearchBox].IconSize}"
+                          Height="{Binding $parent[views:SearchBox].IconSize}"/>
+            </Button>
+        </TextBox.InnerRightContent>
+    </TextBox>
+</UserControl>
