@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Controls.Platform;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
@@ -68,14 +69,24 @@ public partial class SearchBox : UserControl
             Follow(DataContext as SearchableList);
     }
 
-    // Escape empties the box, as its button does. In an empty box the key is left to the window.
+    // Escape empties the box, as its button does; in an empty box the key is left to the window.
+    // The on-screen keyboard's search key puts the keyboard away, so the matches it covers show
+    // (Avalonia's Android host sends it as Enter and leaves the keyboard open; measured).
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
-        if (e.Handled || e.Key != Key.Escape || DataContext is not SearchableList { HasSearchText: true })
+        if (e.Handled)
             return;
-        Clear();
-        e.Handled = true;
+        if (e.Key == Key.Escape && DataContext is SearchableList { HasSearchText: true })
+        {
+            Clear();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Enter && TopLevel.GetTopLevel(this) is { InputPane.State: InputPaneState.Open } topLevel)
+        {
+            topLevel.FocusManager?.Focus(null);
+            e.Handled = true;
+        }
     }
 
     private void OnClearClick(object? sender, RoutedEventArgs e) => Clear();

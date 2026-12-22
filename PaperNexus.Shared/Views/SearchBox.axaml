@@ -22,7 +22,6 @@
              PlaceholderForeground="#A0A0A0"
              AutomationProperties.Name="{Binding SearchLabel}"
              FontSize="{Binding $parent[views:SearchBox].FontSize}"
-             MinHeight="{Binding $parent[views:SearchBox].ButtonSize}"
              VerticalContentAlignment="Center"
              TextInputOptions.ContentType="Search"
              TextInputOptions.ReturnKeyType="Search">
@@ -35,23 +34,26 @@
                       Opacity="0.7"/>
         </TextBox.InnerLeftContent>
         <TextBox.InnerRightContent>
-            <!-- The cross of the Favorites card's remove button -->
-            <Button x:Name="ClearButton"
-                    Classes="icon"
-                    Click="OnClearClick"
-                    IsVisible="{Binding HasSearchText}"
-                    ToolTip.Tip="Clear search"
-                    Width="{Binding $parent[views:SearchBox].ButtonSize}"
-                    MinHeight="{Binding $parent[views:SearchBox].ButtonSize}"
-                    Padding="0"
-                    Background="Transparent"
-                    HorizontalContentAlignment="Center"
-                    VerticalContentAlignment="Center"
-                    VerticalAlignment="Stretch">
-                <PathIcon Data="M19 6.41L17.59 5L12 10.59L6.41 5L5 6.41L10.59 12L5 17.59L6.41 19L12 13.41L17.59 19L19 17.59L13.41 12Z"
-                          Width="{Binding $parent[views:SearchBox].IconSize}"
-                          Height="{Binding $parent[views:SearchBox].IconSize}"/>
-            </Button>
+            <!-- The cross of the Favorites card's remove button. Its place is kept while it is
+                 hidden, so the box and the list under it stay where they are -->
+            <Panel Width="{Binding $parent[views:SearchBox].ButtonSize}"
+                   MinHeight="{Binding $parent[views:SearchBox].ButtonSize}">
+                <Button x:Name="ClearButton"
+                        Classes="icon"
+                        Click="OnClearClick"
+                        IsVisible="{Binding HasSearchText}"
+                        ToolTip.Tip="Clear search"
+                        Padding="0"
+                        Background="Transparent"
+                        HorizontalAlignment="Stretch"
+                        VerticalAlignment="Stretch"
+                        HorizontalContentAlignment="Center"
+                        VerticalContentAlignment="Center">
+                    <PathIcon Data="M19 6.41L17.59 5L12 10.59L6.41 5L5 6.41L10.59 12L5 17.59L6.41 19L12 13.41L17.59 19L19 17.59L13.41 12Z"
+                              Width="{Binding $parent[views:SearchBox].IconSize}"
+                              Height="{Binding $parent[views:SearchBox].IconSize}"/>
+                </Button>
+            </Panel>
         </TextBox.InnerRightContent>
     </TextBox>
 </UserControl>

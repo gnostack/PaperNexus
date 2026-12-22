@@ -11,11 +11,13 @@ namespace PaperNexus.Views;
 // and Android does not make the window shorter for the keyboard (measured, docs/android.md), so
 // the screen's content is lifted by however much of it the keyboard covers, and the field that
 // has the focus (with its label and hint: the nearest ancestor with the class "field") is
-// scrolled into view. Used by the add or edit source form and the Settings tab.
+// scrolled into view. Used by the add or edit source form, the Settings tab, and the three tabs
+// with a search box above their list (Gallery, Favorites and Sources).
 internal sealed class KeyboardLift
 {
     private readonly Control _owner;
     private readonly Control _layout;
+    private readonly bool _tapsScrollTheList;
     private IInputPane? _inputPane;
     private IInsetsManager? _insetsManager;
 
@@ -24,11 +26,18 @@ internal sealed class KeyboardLift
     // it is (the Settings tab's, which gets shorter while the confirmation line shows under it):
     // a text box being typed in is scrolled back into view whenever its height changes. Any other
     // focused control (a switch, a button) is left where the person scrolled it, so the line
-    // coming or going never pulls the list back to the last control tapped.
-    public KeyboardLift(Control owner, Control layout, ScrollViewer? list = null)
+    // coming or going never pulls the list back to the last control tapped. tapsScrollTheList is
+    // false for a screen whose only text box is always on it (the search box above a list): its
+    // content is lifted, and a tap on a button cut off by the list's edge leaves the list where it
+    // is. Avalonia's ScrollViewer brings whatever gets the focus into view, so the list moved
+    // under the finger (measured); it still does for a focus moved by a hardware keyboard.
+    public KeyboardLift(Control owner, Control layout, ScrollViewer? list = null, bool tapsScrollTheList = true)
     {
+        _tapsScrollTheList = tapsScrollTheList;
         _owner = owner;
         _layout = layout;
+        if (!tapsScrollTheList && list?.Content is Control rows)
+            rows.AddHandler(InputElement.GotFocusEvent, (_, e) => list.BringIntoViewOnFocusChange = e.NavigationMethod != NavigationMethod.Pointer, handledEventsToo: true);
         if (list is not null)
             list.SizeChanged += (_, _) => BringFocusedFieldIntoView(onlyWhileTyping: true);
         _owner.AttachedToVisualTree += OnAttached;
@@ -92,6 +101,8 @@ internal sealed class KeyboardLift
     // box (a number box's text included).
     private void BringFocusedFieldIntoView(bool onlyWhileTyping = false)
     {
+        if (!_tapsScrollTheList)
+            return;
         Dispatcher.UIThread.Post(() =>
         {
             var focused = TopLevel.GetTopLevel(_owner)?.FocusManager?.GetFocusedElement() as Control;

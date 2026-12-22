@@ -13,6 +13,8 @@ public partial class GalleryView : UserControl
     {
         InitializeComponent();
         _place = new ListPlace(this, Scroller);
+        // The search box is always on the screen, so a tap never scrolls the list
+        _ = new KeyboardLift(this, Layout, Scroller, tapsScrollTheList: false);
     }
 
     protected override void OnAttachedToVisualTree(Avalonia.VisualTreeAttachmentEventArgs e)

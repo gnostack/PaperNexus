@@ -101,6 +101,27 @@ public class SearchBoxTests(HeadlessSession headless)
         Assert.Equal(["name 29"], shown);
     }
 
+    // At the phone's sizes the button is taller than the text: the box keeps its height when the
+    // button comes and goes, so the list under it does not move.
+    [Fact]
+    public void TheClearButton_ComingAndGoing_LeavesTheBoxAsTallAsItWas()
+    {
+        var (empty, typed) = headless.Run(() =>
+        {
+            var (window, box, _) = Show(Names(3));
+            box.ButtonSize = 48;
+            Dispatcher.UIThread.RunJobs();
+            var before = box.Bounds.Height;
+            Type(window, box, "2");
+            var read = (before, box.Bounds.Height);
+            window.Close();
+            return read;
+        });
+
+        Assert.True(empty >= 48);
+        Assert.Equal(empty, typed);
+    }
+
     [Fact]
     public void TheClearButton_EmptiesTheBox_AndLeavesTheCursorInIt()
     {

@@ -1,7 +1,8 @@
-<!-- The Sources tab (issue #203, step 4): Add and Download now across the top, then one row per
-     wallpaper source with its name, an on/off switch, and its edit and delete buttons on the row.
-     The switch and delete save at once; every tap shows the confirmation line under the list
-     (issue #235). Add and edit open the full-screen form (SourceFormPage), which MainView shows. -->
+<!-- The Sources tab (issue #203, step 4): Add and Download now across the top, the search box
+     (issue #251), then one row per wallpaper source with its name, an on/off switch, and its edit
+     and delete buttons on the row. The switch and delete save at once; every tap shows the
+     confirmation line under the list (issue #235). Add and edit open the full-screen form
+     (SourceFormPage), which MainView shows. -->
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:PaperNexus.ViewModels"
@@ -10,6 +11,8 @@
              x:DataType="vm:SourcesViewModel">
 
     <UserControl.Styles>
+        <StyleInclude Source="/Views/SearchBoxStyles.axaml"/>
+
         <!-- The two buttons above the list: half the width each, a 48 dp touch target, an icon
              beside the label. -->
         <Style Selector="Button.top">
@@ -54,7 +57,8 @@
         </Style>
     </UserControl.Styles>
 
-    <Grid RowDefinitions="Auto,*">
+    <!-- Lifted above the on-screen keyboard while it is open (KeyboardLift) -->
+    <Grid x:Name="Layout" RowDefinitions="Auto,Auto,*">
         <!-- A label wraps beside its icon when a large font size makes it wider than its half -->
         <Grid ColumnDefinitions="*,8,*" Margin="8,8,8,8">
             <Button Classes="top"
@@ -75,8 +79,13 @@
             </Button>
         </Grid>
 
+        <views:SearchBox Grid.Row="1"
+                         DataContext="{Binding Search}"
+                         Results="{Binding #Scroller}"
+                         Margin="8,0,8,8"/>
+
         <!-- The list, with the confirmation line in its own row beneath it (above the tabs) -->
-        <Grid Grid.Row="1" RowDefinitions="*,Auto">
+        <Grid Grid.Row="2" RowDefinitions="*,Auto">
             <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
                 <ItemsControl ItemsSource="{Binding Items}" Margin="8,0,8,8">
                     <ItemsControl.ItemTemplate>
@@ -124,6 +133,15 @@
                        Margin="32"
                        HorizontalAlignment="Center" VerticalAlignment="Center"
                        IsVisible="{Binding IsEmpty}"/>
+
+            <!-- What the list says when nothing matches the search, in the empty sentence's place -->
+            <TextBlock Text="{Binding Search.NoMatchesText}"
+                       FontSize="{DynamicResource BodyFontSize}" Opacity="0.7"
+                       TextWrapping="Wrap" TextAlignment="Center"
+                       Margin="32"
+                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                       AutomationProperties.LiveSetting="Polite"
+                       IsVisible="{Binding Search.HasNoMatches}"/>
 
             <!-- The confirmation line, under the list so it never covers a row (issue #235) -->
             <views:StatusLineView Grid.Row="1" DataContext="{Binding Status}"/>

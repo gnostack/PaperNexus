@@ -1,0 +1,13 @@
+<!-- The phone's sizes for the search box above the Gallery, Favorites and Sources lists (the shared
+     SearchBox): a 48 dp touch target, the tab's icon size, and text that follows the phone's font
+     size. -->
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:PaperNexus.Views">
+
+    <Style Selector="views|SearchBox">
+        <Setter Property="ButtonSize" Value="48"/>
+        <Setter Property="IconSize" Value="20"/>
+        <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}"/>
+    </Style>
+</Styles>

@@ -1,7 +1,7 @@
-<!-- The Favorites tab (issue #203, step 4): only the favorites, in the order they were hearted,
-     with the Gallery's card. Its two buttons sit on the picture's bottom-left corner as on the
-     desktop's Favorites card: set as current, and remove from favorites. Like the desktop's
-     Favorites card it shows no banned tint. -->
+<!-- The Favorites tab (issue #203, step 4): the search box (issue #251), then only the favorites,
+     in the order they were hearted, with the Gallery's card. Its two buttons sit on the picture's
+     bottom-left corner as on the desktop's Favorites card: set as current, and remove from
+     favorites. Like the desktop's Favorites card it shows no banned tint. -->
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:PaperNexus.ViewModels"
@@ -11,11 +11,17 @@
 
     <UserControl.Styles>
         <StyleInclude Source="/Views/PictureListStyles.axaml"/>
+        <StyleInclude Source="/Views/SearchBoxStyles.axaml"/>
     </UserControl.Styles>
 
-    <!-- The list, with the confirmation line in its own row beneath it (above the tabs) -->
-    <Grid RowDefinitions="*,Auto">
-        <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+    <!-- The search box, then the list, with the confirmation line in its own row beneath it (above
+         the tabs). Lifted above the on-screen keyboard while it is open (KeyboardLift) -->
+    <Grid x:Name="Layout" RowDefinitions="Auto,*,Auto">
+        <views:SearchBox DataContext="{Binding Search}"
+                         Results="{Binding #Scroller}"
+                         Margin="8"/>
+
+        <ScrollViewer x:Name="Scroller" Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
             <ItemsControl x:Name="Cards"
                           ItemsSource="{Binding Items}"
                           ContainerPrepared="OnContainerPrepared"
@@ -70,14 +76,23 @@
             </ItemsControl>
         </ScrollViewer>
 
-        <TextBlock Text="{Binding EmptyText}"
+        <TextBlock Grid.Row="1" Text="{Binding EmptyText}"
                    FontSize="{DynamicResource BodyFontSize}" Opacity="0.7"
                    TextWrapping="Wrap" TextAlignment="Center"
                    Margin="32"
                    HorizontalAlignment="Center" VerticalAlignment="Center"
                    IsVisible="{Binding IsEmpty}"/>
 
+        <!-- What the list says when nothing matches the search, in the empty sentence's place -->
+        <TextBlock Grid.Row="1" Text="{Binding Search.NoMatchesText}"
+                   FontSize="{DynamicResource BodyFontSize}" Opacity="0.7"
+                   TextWrapping="Wrap" TextAlignment="Center"
+                   Margin="32"
+                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                   AutomationProperties.LiveSetting="Polite"
+                   IsVisible="{Binding Search.HasNoMatches}"/>
+
         <!-- The confirmation line, under the list so it never covers a card (issue #235) -->
-        <views:StatusLineView Grid.Row="1" DataContext="{Binding Status}"/>
+        <views:StatusLineView Grid.Row="2" DataContext="{Binding Status}"/>
     </Grid>
 </UserControl>
