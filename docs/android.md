@@ -31,7 +31,7 @@ project and its logic and view models in the shared project.
 | `Views/StatusLineStyles.axaml` | The confirmation line's look (white, green, red) for every tab, which each tab's `StatusLine` drives. |
 | `Views/StatusLineView.axaml(.cs)` | The confirmation line of the Gallery, Favorites, Sources and Settings tabs: a strip in its own row under the tab's list, above the tabs, shown only while there is a line, so it never covers a control or takes its taps (issue #235). The Current tab's line sits under its buttons instead. |
 | `PictureFrame` (`PaperNexus.Shared/Views/PictureFrame.cs`, shared with the desktop's cards) | Holds a card's picture in a 16:9 box as wide as the card, so every card has the same height. |
-| `Views/CardThumbnails.cs` | Loads a card's thumbnail at the screen's pixel width when the list builds the card, and releases it when the list clears or reuses the card (through the shared `CardThumbnailHolder`) or the tab leaves the screen. |
+| `CardThumbnails` (`PaperNexus.Shared/Views/CardThumbnails.cs`, in the shared project so its rules are tested) | Keeps one picture list's thumbnails at the list's width in screen pixels: loads them once the list is laid out, again when that width changes, and releases one when the list clears or reuses its card (through `CardThumbnailHolder`) or the tab leaves the screen (see "The cards' pictures follow the list's width"). |
 | `Views/ConfirmationDialog.axaml(.cs)` | The reusable in-page question: the page dimmed, a box in the middle (as wide as `ChoiceDialog`'s whatever the question, long text wrapping inside) with an optional title line, cancel and confirm buttons, a destructive confirm in the delete color. `await ShowAsync(...)` answers true or false; a tap on the dimmed page (`BackdropTap`) or Android's back (`BackClosesDialog`) cancels. |
 | `BackdropTap` (`PaperNexus.Shared/Views/BackdropTap.cs`, shared with the desktop's easter egg overlay) | Makes a tap on the dimmed page close `ConfirmationDialog` and `ChoiceDialog`, as their cancel does, and a tap anywhere on the easter egg overlay skip the egg. The tap counts when the finger lifts over the dimmed page (or anything inside it, such as the egg's message box; a dialog's box sits beside its dimmed page, not inside it, so a tap on the box closes nothing) after going down on it, never when it goes down: Android's back swipe starts on the dimmed page at the screen's edge and then takes the finger away without a lift, and a box that closed when that finger went down left nothing open for the back that follows, which then left the app (measured on Android 16 and 12, issue #254; the egg did the same, issue #264). The press goes no further than the dimmed page. |
 | `Views/BackClosesDialog.cs` | Makes Android's back button and back gesture close `ConfirmationDialog` and `ChoiceDialog` while they show, as their cancel does, on any page (issue #254). The dialog listens to the window's back event itself while it is on the screen, so no page passes back on to its dialogs: before this the Current tab's delete question left the app on back, because only the Settings tab passed it on. It joins the event after the `EasterEggStage` and the `PageNavigationHost` (a parent reaches the screen first), so an egg playing and an open modal page (the Sources form, Secrets) take back before it; a tab that is not selected is off the screen, so its open question never takes back from another tab. |
@@ -164,7 +164,7 @@ Measured on the Android 16 emulator (issue #203, step 4):
 - `TabbedPage.SelectionChanged` is raised for the first selection (the Current tab, as the
   view attaches) and for every tab change, so the lists load on it.
 - A tab's page leaves the visual tree when another tab is chosen, but its list keeps its
-  cards; `CardThumbnails` releases their thumbnails then and reloads the cards in view when the
+  cards; `CardThumbnails` releases their thumbnails then and loads the cards in view again when the
   tab returns.
 - Memory with 55 pictures (4K JPEGs), total PSS from `dumpsys meminfo`, after the two fixes
   below:
@@ -183,6 +183,56 @@ Measured on the Android 16 emulator (issue #203, step 4):
   (`ImageCodec.DecodeFileAtLeast`: a JPEG decodes straight to the smallest eighth of its size
   that is wide enough; PNG has no scaled decode in Skia's codec and decodes whole); on its own
   that lowered the Debug peak from 523 to 486 MB.
+
+### The cards' pictures follow the list's width (issue #274)
+
+**What happened.** After a font size, display size or language change, the first card of the Gallery
+or Favorites was a flat block of one color and the next one or two were soft, until the person chose
+another tab or scrolled them away and back. After turning the phone the pictures on the screen
+stayed at the old width, so they were soft too.
+
+**Why.** Each card's thumbnail was scaled to the list's width read while the list built the card. A
+screen Android has just created is laid out three times (Avalonia 12.2.2,
+`InvalidationAwareSurfaceView`, `TopLevelImpl`):
+
+1. Before its drawing surface exists, against one pixel: the first card was decoded 1 x 1.
+2. When the surface arrives, at the real size but still at scale 1: the next card was decoded 412
+   pixels wide.
+3. Right after, at the real scale: only cards built now were decoded 1080 wide.
+
+Nothing corrected a width once a card was built.
+
+**The rule** (`CardThumbnails`): the width is read when a layout pass has finished
+(`LayoutUpdated`), in a dispatcher turn of its own, and only if nothing has marked the list for
+another pass by then; the end of that pass asks again. There is no timer and no count of passes.
+While the screen is measured against one pixel nothing loads. A card is loaded again only when it
+was last asked for at another width (`GalleryItem.RequestedWidth`), and shows its old picture until
+the new one is there. The phone's Gallery and Favorites only join it to their list.
+
+Re-check it when Avalonia is updated: once a new screen is laid out only at its real size and
+scale, the one-pixel check can go; following the width must stay for a turned phone.
+
+Measured (Release, 1080x2400, ten 4K pictures, six favorites): the width each card's picture was
+decoded at, cards from the top of the screen down, and how often. Before, every load ran once at
+the width shown; after, every card on the screen is decoded exactly once.
+
+| Change | Android 16 before | after | Android 12 before | after |
+| --- | --- | --- | --- | --- |
+| Font size, on Gallery or Favorites, or from another app | 1, 412, 1080 | 1080 x3 | 1, 412, 412 | 1080 x3 |
+| Display size 480 | 1, 360, 1080 | 1080 x3 | 1, 360, 1080 | 1080 x3 |
+| The app's language | 1, 412, 1080 | 1080 x3 | not checked | not checked |
+| Turned to landscape | not loaded again (1080) | 1876 x2 | not loaded again (1080) | 2148 x2 |
+| Turned back | only the new card, at 1876 | 1080 x3 | only the new card, at 2148 | 1080 x3 |
+| Font size, scrolled to the middle | 1080 x3, and three cards at the top decoded for nothing | 1080 x3 | the same | 1080 x3 |
+| Another tab and back | 1080 x3 | 1080 x3 | 1080 x3 | 1080 x3 |
+| Dark mode, leaving the app and returning | nothing loaded | nothing loaded | nothing loaded | nothing loaded |
+
+A picture downloaded while the app is off the screen loads at 1080, and nothing loads again on
+return. A search loads only the rows it brings back; a row that stays is not loaded again. While
+flinging, a card's load starts at most 26 ms after the card is built. Memory with 55 pictures
+(total PSS, two runs each, before / after): 156, 156 / 156, 155 MB at rest; 174, 176 / 174, 175 on
+Gallery; 209, 206 / 207, 212 at the highest reading while flinging the whole list twice; 174, 180 /
+178, 180 after leaving.
 
 **Screen reader state (issue #272).** The heart (here and on the Current tab) and the ban are
 `OnOffButton`s: Android is told a toggle button, "Favorite" or "Ban from rotation", that is checked
@@ -531,7 +581,8 @@ Whatever the person is looking at survives Android destroying and recreating the
   confirmation line while it is within its three seconds, and the list at the same place
   (`ListPlace`; rows whose titles wrap to two lines can put it a fraction of a row off).
 - Thumbnails are still released when a tab leaves the screen, and loaded again for the cards in
-  view when it returns.
+  view when it returns, at the new screen's settled width (see "The cards' pictures follow the
+  list's width").
 - The Settings tab's view model and its three groups are container singletons too, so a recreated
   screen shows the same scroll place, an open picker and an open debug or Factory Reset question
   (the group's `PendingQuestion`). Measured with a font scale change: the middle of the list, the
@@ -1182,7 +1233,8 @@ canvas (`WallpaperFittingTests`), the switcher with a canvas or a refusal
 (`SwitchWallpaperDeviceTests`), the Current tab's states (`CurrentWallpaperViewModelTests`),
 the picture library (`WallpaperLibraryTests`), the searchable lists and the search box
 (`SearchableListTests`, `SearchBoxTests`), the Gallery and Favorites tabs
-(`PictureListViewModelTests`), the source rules (`WallpaperSourcesTests`), the add or edit form
+(`PictureListViewModelTests`), their cards' thumbnails (`GalleryItemThumbnailTests`, and
+`CardThumbnailsTests` with a list in a headless window), the source rules (`WallpaperSourcesTests`), the add or edit form
 (`SourceFormViewModelTests`), the Sources tab (`SourcesViewModelTests`), Download now's
 sentences (`DownloadOutcomeTests`), the Settings tab (`SettingsViewModelTests`, with the
 shared groups' own tests), the number boxes (`NonEmptyNumericUpDownTests`), the heart and ban buttons (`OnOffButtonTests`), the backdrop tap and the egg overlay's click, in a headless window (`BackdropTapTests`), the Konami strokes (`KonamiGesturesTests`), and the long-press menu's

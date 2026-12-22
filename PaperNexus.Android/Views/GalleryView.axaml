@@ -2,8 +2,8 @@
      picture, newest first, one card per row filling the width with its title beneath. The buttons
      sit on the picture's bottom corners as on the desktop's card: set as current and the heart on
      the left, ban and delete on the right. A banned picture is tinted red. Only the cards near the
-     screen are built, and each card's thumbnail is loaded when it is built and released when it is
-     cleared. -->
+     screen are built, and each card's thumbnail is loaded once the list is laid out and released
+     when the card is cleared (CardThumbnails). -->
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:PaperNexus.ViewModels"
@@ -25,9 +25,7 @@
 
         <ScrollViewer x:Name="Scroller" Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
             <ItemsControl x:Name="Cards"
-                          ItemsSource="{Binding Items}"
-                          ContainerPrepared="OnContainerPrepared"
-                          ContainerClearing="OnContainerClearing">
+                          ItemsSource="{Binding Items}">
                 <!-- Virtualizes like VirtualizingStackPanel, and a screen reader hears the cards
                      in screen order after scrolling back up (issue #259) -->
                 <ItemsControl.ItemsPanel>
