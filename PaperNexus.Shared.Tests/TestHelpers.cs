@@ -234,6 +234,17 @@ internal static class TestHelpers
         }
     }
 
+    // Types a search in a list's box and waits until the list shows it.
+    internal static async Task SearchAsync(SearchableList list, string text)
+    {
+        var applied = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void OnApplied() => applied.TrySetResult();
+        list.SearchApplied += OnApplied;
+        list.SearchText = text;
+        await applied.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        list.SearchApplied -= OnApplied;
+    }
+
     // Removes the temporary directory a test store was rooted in.
     internal static void DeleteSettingsStore(SettingsStore store)
     {

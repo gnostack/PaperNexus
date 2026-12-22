@@ -317,6 +317,104 @@ public class SourcesViewModelTests : IDisposable
         Assert.Equal("https://first.test/feed", vm.Items[0].Url);
     }
 
+    // --- Searching (issue #251) ---
+
+    // The second twin is the only row a search shows: its switch, edit and delete act on the
+    // second source, never on the first one hidden above it.
+    [Fact]
+    public async Task Searched_ATwinsRow_ActsOnItsOwnSource()
+    {
+        var other = Source("Other");
+        using var vm = Create(await SourcesAsync([.. Twins(), other]));
+        await vm.LoadAsync();
+        await TestHelpers.SearchAsync(vm.Search, "second");
+        var row = Assert.Single(vm.Items);
+
+        row.IsEnabled = false;
+        await WaitUntil(() => vm.Status.IsShown && !row.IsBusy);
+        var saved = (await _store.LoadAsync()).Sources;
+        Assert.Equal([true, false, true], saved.Select(s => s.IsEnabled));
+
+        row.EditCommand.Execute(null);
+        var form = vm.Form;
+        Assert.Equal("https://second.test/feed", form.Url);
+        form.Url = "https://second.test/edited";
+        await form.SaveCommand.ExecuteAsync(null);
+        await WaitUntil(() => vm.Items.SingleOrDefault()?.Url == "https://second.test/edited");
+        Assert.Equal("second", vm.Search.SearchText);
+
+        await vm.Items.Single().DeleteCommand.ExecuteAsync(null);
+        saved = (await _store.LoadAsync()).Sources;
+        Assert.Equal(["https://first.test/feed", "https://other.test/feed"], saved.Select(s => s.Url));
+        Assert.True(vm.Search.HasNoMatches);
+        Assert.Equal("No sources match \"second\".", vm.Search.NoMatchesText);
+        Assert.False(vm.IsEmpty);
+    }
+
+    // Deleting the first twin while the search hides the second gives the second the first's
+    // key, so its row still acts on it afterwards.
+    [Fact]
+    public async Task Searched_DeletingTheFirstTwin_KeepsTheHiddenSecondsRowRight()
+    {
+        using var vm = Create(await SourcesAsync(Twins()));
+        await vm.LoadAsync();
+        await TestHelpers.SearchAsync(vm.Search, "first");
+
+        await vm.Items.Single().DeleteCommand.ExecuteAsync(null);
+        await WaitUntil(() => vm.Search.All is [{ Key.Occurrence: 0 }]);
+        vm.Search.ClearSearch();
+        vm.Items.Single().IsEnabled = false;
+        await WaitUntil(() => _store.LoadAsync().Result.Sources is [{ IsEnabled: false }]);
+
+        Assert.Equal("https://second.test/feed", (await _store.LoadAsync()).Sources.Single().Url);
+    }
+
+    // Adding ends the search, so the new source shows with all the others.
+    [Fact]
+    public async Task Searched_AddingASource_ClearsTheSearch()
+    {
+        using var vm = Create(await SourcesAsync(Source("One"), Source("Two")));
+        await vm.LoadAsync();
+        await TestHelpers.SearchAsync(vm.Search, "one");
+
+        vm.AddCommand.Execute(null);
+        var form = vm.Form;
+        form.Name = "Lakes";
+        form.Url = "https://lakes.test/feed";
+        await form.SaveCommand.ExecuteAsync(null);
+        await WaitUntil(() => NamesOf(vm) is ["One", "Two", "Lakes"]);
+
+        Assert.Equal(string.Empty, vm.Search.SearchText);
+        Assert.Equal("Settings saved.", vm.Status.Message);
+    }
+
+    // Cancelling the form, and a refused save, leave the search as it was; an edit that no longer
+    // matches leaves the list.
+    [Fact]
+    public async Task Searched_CancelKeepsTheSearch_AndAnEditThatNoLongerMatchesLeaves()
+    {
+        using var vm = Create(await SourcesAsync(Source("One"), Source("Two")));
+        await vm.LoadAsync();
+        await TestHelpers.SearchAsync(vm.Search, "one");
+
+        vm.AddCommand.Execute(null);
+        vm.Form.Name = "one";
+        vm.Form.Url = "https://other.test/feed";
+        await vm.Form.SaveCommand.ExecuteAsync(null);
+        vm.Form.CancelCommand.Execute(null);
+        Assert.Equal(["One"], NamesOf(vm));
+
+        vm.Items.Single().EditCommand.Execute(null);
+        vm.Form.Name = "Rivers";
+        vm.Form.Url = "https://rivers.test/feed";
+        await vm.Form.SaveCommand.ExecuteAsync(null);
+        await WaitUntil(() => vm.Search.HasNoMatches);
+
+        Assert.Equal("one", vm.Search.SearchText);
+        vm.Search.ClearSearch();
+        await WaitUntil(() => NamesOf(vm) is ["Rivers", "Two"]);
+    }
+
     [Theory]
     [InlineData(2, 0, "Download complete.", StatusTone.Success)]
     [InlineData(3, 2, "Download failed for 2 of 3 sources.", StatusTone.Error)]

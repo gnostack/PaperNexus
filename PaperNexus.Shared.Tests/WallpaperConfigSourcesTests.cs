@@ -172,6 +172,93 @@ public class WallpaperConfigSourcesTests : IDisposable
         vm.Cleanup();
     }
 
+    // --- Searching (issue #251) ---
+
+    // The second twin is the only row the search shows: its checkbox, edit and delete act on the
+    // second source, and the edited row is selected.
+    [Fact]
+    public async Task Searched_ATwinsRow_ActsOnItsOwnSource()
+    {
+        await _store.WriteAsync(new WallpaperNexusSettings
+        {
+            Slideshow = new SlideshowSettings { Enabled = false },
+            Sources =
+            [
+                new WallpaperSource { Name = "Twin", Url = "https://first.test/feed" },
+                new WallpaperSource { Name = "twin", Url = "https://second.test/feed" },
+            ],
+        });
+        var vm = TestHelpers.CreateViewModel(_store, TestHelpers.CreateWallpaperSources(_store));
+        await vm.LoadAsync();
+        await TestHelpers.SearchAsync(vm.SourcesSearch, "second");
+
+        Assert.Single(vm.Sources).IsEnabled = false;
+        await WaitUntil(() => vm.StatusMessage == "✓ Settings saved.");
+        var form = vm.CreateSourceForm(vm.Sources[0]);
+        form.Url = "https://second.test/edited";
+        await form.SaveCommand.ExecuteAsync(null);
+        await vm.SourceSavedAsync(form);
+        Assert.Equal("second", vm.SourcesSearch.SearchText);
+        Assert.Same(vm.Sources.Single(), vm.SelectedSource);
+
+        var saved = (await _store.LoadAsync()).Sources;
+        Assert.Equal(["https://first.test/feed", "https://second.test/edited"], saved.Select(s => s.Url));
+        Assert.Equal([true, false], saved.Select(s => s.IsEnabled));
+
+        await vm.Sources.Single().DeleteCommand.ExecuteAsync(null);
+        Assert.Equal(["https://first.test/feed"], (await _store.LoadAsync()).Sources.Select(s => s.Url));
+        Assert.True(vm.SourcesSearch.HasNoMatches);
+        Assert.Equal("No sources match \"second\".", vm.SourcesSearch.NoMatchesText);
+        vm.Cleanup();
+    }
+
+    // Deleting the first of two same-named sources leaves the second listed, and its row acts on
+    // it, though the search hid it meanwhile.
+    [Fact]
+    public async Task Searched_DeletingTheFirstTwin_KeepsTheSecondListed()
+    {
+        await _store.WriteAsync(new WallpaperNexusSettings
+        {
+            Slideshow = new SlideshowSettings { Enabled = false },
+            Sources =
+            [
+                new WallpaperSource { Name = "Twin", Url = "https://first.test/feed" },
+                new WallpaperSource { Name = "twin", Url = "https://second.test/feed" },
+            ],
+        });
+        var vm = TestHelpers.CreateViewModel(_store, TestHelpers.CreateWallpaperSources(_store));
+        await vm.LoadAsync();
+        await TestHelpers.SearchAsync(vm.SourcesSearch, "first");
+
+        await vm.Sources.Single().DeleteCommand.ExecuteAsync(null);
+        vm.SourcesSearch.ClearSearch();
+
+        var row = Assert.Single(vm.Sources);
+        Assert.Equal("https://second.test/feed", row.Url);
+        Assert.Equal(0, row.Key.Occurrence);
+        vm.Cleanup();
+    }
+
+    // Adding ends the search, so the new source shows with all the others and is selected.
+    [Fact]
+    public async Task Searched_AddingASource_ClearsTheSearch_AndSelectsTheNewRow()
+    {
+        var (vm, _) = await CreateAsync();
+        await TestHelpers.SearchAsync(vm.SourcesSearch, "one");
+        Assert.Equal(["One"], vm.Sources.Select(s => s.Name));
+
+        var form = vm.CreateSourceForm(null);
+        form.Name = "Lakes";
+        form.Url = "https://lakes.test/feed";
+        await form.SaveCommand.ExecuteAsync(null);
+        await vm.SourceSavedAsync(form);
+
+        Assert.Equal(string.Empty, vm.SourcesSearch.SearchText);
+        Assert.Equal(["One", "Two", "Lakes"], vm.Sources.Select(s => s.Name));
+        Assert.Same(vm.Sources[2], vm.SelectedSource);
+        vm.Cleanup();
+    }
+
     [Theory]
     [InlineData(2, 0, "✓ Download complete.")]
     [InlineData(2, 1, "✗ Download failed for 1 of 2 sources.")]

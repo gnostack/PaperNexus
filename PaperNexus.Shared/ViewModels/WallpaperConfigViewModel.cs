@@ -27,8 +27,16 @@ public partial class WallpaperConfigViewModel : ObservableObject
     private readonly IWallpaperSources _wallpaperSources;
     private readonly SynchronizationContext? _windowContext;
 
-    [ObservableProperty]
-    private ObservableCollection<GalleryItem> _galleryItems = [];
+    // Each tab's list with its search box (issue #251). A search shows only the rows that match;
+    // every row is kept, so a change to a hidden one is there when the search is cleared.
+    public SearchableList<GalleryItem> GallerySearch { get; } = SearchableLists.Gallery();
+
+    public SearchableList<GalleryItem> FavoritesSearch { get; } = SearchableLists.Favorites();
+
+    public SearchableList<SourceItem> SourcesSearch { get; } = SearchableLists.Sources();
+
+    // The Gallery's cards the window shows, newest first.
+    public ReadOnlyObservableCollection<GalleryItem> GalleryItems => GallerySearch.Shown;
 
     [ObservableProperty]
     private string _statusMessage;
@@ -42,9 +50,9 @@ public partial class WallpaperConfigViewModel : ObservableObject
     [ObservableProperty]
     private string _currentWallpaperName;
 
-    // One row per wallpaper source. Every change to a source is saved at once through
-    // IWallpaperSources, never by the window's settings save.
-    public ObservableCollection<SourceItem> Sources { get; } = [];
+    // One row per wallpaper source the window shows. Every change to a source is saved at once
+    // through IWallpaperSources, never by the window's settings save.
+    public ReadOnlyObservableCollection<SourceItem> Sources => SourcesSearch.Shown;
 
     [ObservableProperty]
     private SourceItem? _selectedSource;
@@ -56,8 +64,7 @@ public partial class WallpaperConfigViewModel : ObservableObject
     private bool _isCurrentWallpaperFavorited;
 
     // One card per favorite, shown on the Favorites tab with the same thumbnail as the Gallery.
-    [ObservableProperty]
-    private ObservableCollection<GalleryItem> _favoriteWallpapers = [];
+    public ReadOnlyObservableCollection<GalleryItem> FavoriteWallpapers => FavoritesSearch.Shown;
 
     // Every settings read in the window goes through this store; every settings write goes
     // through a group's update.
@@ -187,7 +194,7 @@ public partial class WallpaperConfigViewModel : ObservableObject
         var path = change.Path;
         if (path is null)
             return;
-        var galleryItem = GalleryItems.FirstOrDefault(g => g.FilePath.Equals(path, StringComparison.OrdinalIgnoreCase));
+        var galleryItem = GallerySearch.All.FirstOrDefault(g => g.FilePath.Equals(path, StringComparison.OrdinalIgnoreCase));
         var isCurrent = CurrentWallpaperPath.Equals(path, StringComparison.OrdinalIgnoreCase);
         switch (change.Kind)
         {
@@ -214,7 +221,7 @@ public partial class WallpaperConfigViewModel : ObservableObject
                 RemoveFavoriteItem(path);
                 if (galleryItem is not null)
                 {
-                    GalleryItems.Remove(galleryItem);
+                    GallerySearch.Change(all => all.Remove(galleryItem));
                     galleryItem.DisposeThumbnail();
                 }
                 break;
@@ -255,7 +262,7 @@ public partial class WallpaperConfigViewModel : ObservableObject
         var listing = Interlocked.Increment(ref _sourceListing);
         var sources = await _wallpaperSources.ListAsync();
         if (listing == Volatile.Read(ref _sourceListing))
-            SourceItem.Reconcile(Sources, sources, CreateSourceItem);
+            SourcesSearch.Change(all => SourceItem.Reconcile(all, sources, CreateSourceItem));
     }
 
     // Counts the source listings started, so only the newest is shown.
@@ -283,23 +290,28 @@ public partial class WallpaperConfigViewModel : ObservableObject
     }
 
     // The dialog saved its source: the rows are brought up to date, the saved source is
-    // selected, and the status bar confirms it. The confirmations are not awaited, so a row is
-    // not held busy while its sentence shows.
+    // selected, and the status bar confirms it. Adding ends the search, so the list shows the new
+    // source with the rest; an edited source stays only while it matches (issue #251). The
+    // confirmations are not awaited, so a row is not held busy while its sentence shows.
     public async Task SourceSavedAsync(SourceFormViewModel form)
     {
+        if (!form.IsEditing)
+            SourcesSearch.ClearSearch();
         await ReloadSourcesAsync();
         var savedKey = form.SavedKey;
         SelectedSource = savedKey is null ? null : Sources.FirstOrDefault(s => s.Key.IsSameSource(savedKey));
         _ = ShowTransientStatusAsync("✓ Settings saved.");
     }
 
-    // The row's delete button deletes at once, without asking.
+    // The row's delete button deletes at once, without asking. The rows are listed again rather
+    // than this one taken out: once the first of two same-named sources is deleted its key names
+    // the second, and a listing that finished first may already have given this row to it.
     private async Task DeleteSourceAsync(SourceItem item)
     {
         try
         {
             await _wallpaperSources.DeleteAsync(item.Key);
-            Sources.Remove(item);
+            await ReloadSourcesAsync();
             _ = ShowTransientStatusAsync("✓ Settings saved.");
         }
         catch (Exception ex)
@@ -351,10 +363,14 @@ public partial class WallpaperConfigViewModel : ObservableObject
         IsCurrentWallpaperFavorited = !string.IsNullOrEmpty(path)
             && favorites.Any(f => f.Path.Equals(path, StringComparison.OrdinalIgnoreCase));
         // Dispose old thumbnails before replacing the cards to release bitmap memory
-        foreach (var item in FavoriteWallpapers)
+        foreach (var item in FavoritesSearch.All)
             item.DisposeThumbnail();
-        var favoriteItems = favorites.Select(f => CreateFavoriteItem(f.Path));
-        FavoriteWallpapers = new ObservableCollection<GalleryItem>(favoriteItems);
+        FavoritesSearch.Change(all =>
+        {
+            all.Clear();
+            foreach (var favorite in favorites)
+                all.Add(CreateFavoriteItem(favorite.Path));
+        });
     }
 
     [RelayCommand]
@@ -503,7 +519,7 @@ public partial class WallpaperConfigViewModel : ObservableObject
     }
 
     // Toggles the current wallpaper in/out of the favorites list, as its heart shows it, and
-    // keeps the FavoriteWallpapers observable collection in step.
+    // keeps the Favorites list in step.
     [RelayCommand]
     private async Task ToggleFavorite()
     {
@@ -554,21 +570,21 @@ public partial class WallpaperConfigViewModel : ObservableObject
         return item;
     }
 
-    // Adds a card for a newly favorited path unless one is already shown.
+    // Adds a card for a newly favorited path unless there is one already.
     private void AddFavoriteItem(string path)
     {
-        var alreadyShown = FavoriteWallpapers.Any(f => f.FilePath.Equals(path, StringComparison.OrdinalIgnoreCase));
-        if (!alreadyShown)
-            FavoriteWallpapers.Add(CreateFavoriteItem(path));
+        var alreadyListed = FavoritesSearch.All.Any(f => f.FilePath.Equals(path, StringComparison.OrdinalIgnoreCase));
+        if (!alreadyListed)
+            FavoritesSearch.Change(all => all.Add(CreateFavoriteItem(path)));
     }
 
     // Removes the card for a path that is no longer a favorite and frees its thumbnail.
     private void RemoveFavoriteItem(string path)
     {
-        var toRemove = FavoriteWallpapers.FirstOrDefault(f => f.FilePath.Equals(path, StringComparison.OrdinalIgnoreCase));
+        var toRemove = FavoritesSearch.All.FirstOrDefault(f => f.FilePath.Equals(path, StringComparison.OrdinalIgnoreCase));
         if (toRemove is null)
             return;
-        FavoriteWallpapers.Remove(toRemove);
+        FavoritesSearch.Change(all => all.Remove(toRemove));
         toRemove.DisposeThumbnail();
     }
 
@@ -594,10 +610,10 @@ public partial class WallpaperConfigViewModel : ObservableObject
     // Removes the gallery card for a deleted path and frees its thumbnail.
     private void RemoveGalleryItem(string path)
     {
-        var toRemove = GalleryItems.FirstOrDefault(g => g.FilePath.Equals(path, StringComparison.OrdinalIgnoreCase));
+        var toRemove = GallerySearch.All.FirstOrDefault(g => g.FilePath.Equals(path, StringComparison.OrdinalIgnoreCase));
         if (toRemove is null)
             return;
-        GalleryItems.Remove(toRemove);
+        GallerySearch.Change(all => all.Remove(toRemove));
         toRemove.DisposeThumbnail();
     }
 
@@ -750,13 +766,18 @@ public partial class WallpaperConfigViewModel : ObservableObject
         PreviewImage = null;
         image?.Dispose();
 
-        foreach (var item in GalleryItems)
+        foreach (var item in GallerySearch.All)
             item.DisposeThumbnail();
-        GalleryItems.Clear();
+        GallerySearch.Change(all => all.Clear());
 
-        foreach (var item in FavoriteWallpapers)
+        foreach (var item in FavoritesSearch.All)
             item.DisposeThumbnail();
-        FavoriteWallpapers.Clear();
+        FavoritesSearch.Change(all => all.Clear());
+
+        // Nothing is searched once the window is gone
+        GallerySearch.Dispose();
+        FavoritesSearch.Dispose();
+        SourcesSearch.Dispose();
     }
 
     // Displays a status message for durationMs milliseconds, then clears it.
@@ -810,21 +831,23 @@ public partial class WallpaperConfigViewModel : ObservableObject
             }
 
             // Dispose old thumbnails before clearing to release bitmap memory
-            foreach (var item in GalleryItems)
+            foreach (var item in GallerySearch.All)
                 item.DisposeThumbnail();
-            GalleryItems.Clear();
-
-            foreach (var picture in listing.Pictures)
+            GallerySearch.Change(all =>
             {
-                GalleryItems.Add(new GalleryItem(
-                    picture.Path,
-                    picture.IsFavorite,
-                    picture.IsBanned,
-                    GallerySetAsCurrent,
-                    GalleryToggleFavorite,
-                    GalleryToggleBan,
-                    GalleryDelete));
-            }
+                all.Clear();
+                foreach (var picture in listing.Pictures)
+                {
+                    all.Add(new GalleryItem(
+                        picture.Path,
+                        picture.IsFavorite,
+                        picture.IsBanned,
+                        GallerySetAsCurrent,
+                        GalleryToggleFavorite,
+                        GalleryToggleBan,
+                        GalleryDelete));
+                }
+            });
 
             var count = listing.Pictures.Count;
             await ShowTransientStatusAsync($"✓ {count} image{(count == 1 ? "" : "s")} loaded.");
@@ -867,7 +890,7 @@ public partial class WallpaperConfigViewModel : ObservableObject
     }
 
     // Toggles a gallery item's favorite state, as its heart shows it, and mirrors the change in
-    // the FavoriteWallpapers observable collection. Also updates IsCurrentWallpaperFavorited
+    // the Favorites list. Also updates IsCurrentWallpaperFavorited
     // if the toggled item happens to be the active wallpaper.
     private async Task GalleryToggleFavorite(GalleryItem item)
     {

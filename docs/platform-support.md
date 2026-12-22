@@ -242,6 +242,11 @@ which also shows each entry's id (Exit is 5), then `Event` (`isvu <id> clicked s
 
 To stop a copy, send SIGTERM; it exits through the tray's Exit path (see "Stopping the app").
 
+Keys sent to the window with `XSendEvent` (a `KeyPress` and a `KeyRelease`, `ctypes` on `libX11`) do
+reach it: give a control the focus with its AT-SPI `grab_focus()`, then send Escape or the Konami
+code. A `WM_DELETE_WINDOW` client message closes the window (a copy started with `--debug` then
+exits, whatever its minimize-to-tray setting).
+
 Pointer clicks sent through XTest do not reach the window under GNOME on Wayland. To scroll a
 list, run its scroll pane's "scroll down" or "scroll up" action; to open a tab, run the page tab's
 "select" action.

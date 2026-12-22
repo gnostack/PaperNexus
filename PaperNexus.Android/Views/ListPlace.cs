@@ -34,7 +34,8 @@ internal sealed class ListPlace
         Dispatcher.UIThread.Post(() =>
         {
             var viewModel = ViewModel;
-            if (viewModel is not null && viewModel.ScrollOffset > 0)
+            // Zero too: a search applied while the tab was away starts its list at the top
+            if (viewModel is not null)
                 _scroller.Offset = new Vector(_scroller.Offset.X, viewModel.ScrollOffset);
             _restoring = false;
         }, DispatcherPriority.Background);

@@ -372,6 +372,135 @@ public class PictureListViewModelTests : IDisposable
         Assert.DoesNotContain(gallery.Items, i => i.FilePath == c);
     }
 
+    // --- Searching (issue #251) ---
+
+    // Two lakes and a sea, the sea the newest and current.
+    private async Task<(string Blue, string Green, string Sea)> LakesAndASeaAsync()
+    {
+        var blue = AddPicture("Blue lake - a.png", minutesAgo: 10);
+        var green = AddPicture("Green Lake - b.png", minutesAgo: 20);
+        var sea = AddPicture("Sea - c.png", minutesAgo: 1);
+        await TestHelpers.WriteSettingsAsync(_store, _folder, currentWallpaperPath: sea);
+        return (blue, green, sea);
+    }
+
+    // The heart, ban, delete and set as current on a card the search shows act on that card's
+    // picture, whatever its place in the whole list.
+    [Fact]
+    public async Task Gallery_Searched_ACardsButtonsActOnItsOwnPicture()
+    {
+        var (blue, green, sea) = await LakesAndASeaAsync();
+        await _store.UpdateAsync(latest => latest.FavoriteWallpapers.Add(EarlierFavorite));
+        using var gallery = CreateGallery();
+        await gallery.LoadAsync();
+        await TestHelpers.SearchAsync(gallery.Search, "LAKE");
+        Assert.Equal([blue, green], gallery.Items.Select(i => i.FilePath));
+
+        await gallery.Items[1].ToggleFavoriteCommand.ExecuteAsync(null);
+        await gallery.Items[1].ToggleBanCommand.ExecuteAsync(null);
+        await gallery.Items[1].SetAsCurrentCommand.ExecuteAsync(null);
+        await gallery.Items[0].DeleteCommand.ExecuteAsync(null);
+
+        var saved = await _store.LoadAsync();
+        Assert.Equal([EarlierFavorite, green], saved.FavoriteWallpapers);
+        Assert.Equal([green], saved.BannedWallpapers);
+        Assert.Equal(green, saved.CurrentWallpaperPath);
+        Assert.False(File.Exists(blue));
+        Assert.True(File.Exists(green));
+        Assert.True(File.Exists(sea));
+        Assert.Equal([green], gallery.Items.Select(i => i.FilePath));
+        gallery.Search.ClearSearch();
+        Assert.Equal([sea, green], gallery.Items.Select(i => i.FilePath));
+    }
+
+    // Deleting the last match leaves the search with nothing, which is not an empty gallery.
+    [Fact]
+    public async Task Gallery_Searched_NoMatches_IsNotAnEmptyGallery()
+    {
+        var (_, _, sea) = await LakesAndASeaAsync();
+        using var gallery = CreateGallery();
+        await gallery.LoadAsync();
+        await TestHelpers.SearchAsync(gallery.Search, "sea");
+        Assert.False(gallery.Search.HasNoMatches);
+
+        await gallery.Items.Single(i => i.FilePath == sea).DeleteCommand.ExecuteAsync(null);
+
+        Assert.True(gallery.Search.HasNoMatches);
+        Assert.Equal("No wallpapers match \"sea\".", gallery.Search.NoMatchesText);
+        Assert.False(gallery.IsEmpty);
+    }
+
+    // A download during a search shows only the new pictures that match; the rest are there once
+    // the search is cleared, and the cards already made are kept.
+    [Fact]
+    public async Task Gallery_Searched_DownloadFinished_ShowsOnlyTheMatchingNewPictures()
+    {
+        var (blue, green, sea) = await LakesAndASeaAsync();
+        var downloader = new EventDownloader();
+        var library = new WallpaperLibrary(_store, _switcher, downloader);
+        using var gallery = TestHelpers.WithoutSynchronizationContext(
+            () => new GalleryViewModel(library, _switcher, _applier, _eggs, NullLogger<GalleryViewModel>.Instance));
+        await gallery.LoadAsync();
+        var hiddenCard = gallery.Items.Single(i => i.FilePath == sea);
+        await TestHelpers.SearchAsync(gallery.Search, "lake");
+
+        var hill = AddPicture("Hill - d.png");
+        var frozen = AddPicture("Frozen lake - e.png", minutesAgo: 2);
+        downloader.Finish();
+        await WaitUntil(() => gallery.Search.All.Count == 5 && gallery.Items.Count == 3);
+
+        Assert.Equal([frozen, blue, green], gallery.Items.Select(i => i.FilePath));
+        gallery.Search.ClearSearch();
+        Assert.Equal([hill, sea, frozen, blue, green], gallery.Items.Select(i => i.FilePath));
+        Assert.Same(hiddenCard, gallery.Items[1]);
+    }
+
+    // Changes made on another tab reach the cards a search hides.
+    [Fact]
+    public async Task Searched_ChangesOnOneTab_ReachTheOthersHiddenCards()
+    {
+        var (blue, green, sea) = await LakesAndASeaAsync();
+        await _store.UpdateAsync(latest => latest.FavoriteWallpapers = [EarlierFavorite, blue]);
+        using var gallery = CreateGallery();
+        using var favorites = CreateFavorites();
+        await gallery.LoadAsync();
+        await favorites.LoadAsync();
+        await TestHelpers.SearchAsync(favorites.Search, "lake");
+        await TestHelpers.SearchAsync(gallery.Search, "sea");
+        Assert.Equal([blue], favorites.Items.Select(i => i.FilePath));
+
+        // The sea is hearted but does not match the Favorites search; the lake's heart is taken
+        // off while the Gallery's search hides it
+        await gallery.Items.Single().ToggleFavoriteCommand.ExecuteAsync(null);
+        await WaitUntil(() => favorites.Search.All.Count == 3);
+        await favorites.Items.Single().ToggleFavoriteCommand.ExecuteAsync(null);
+        await WaitUntil(() => !gallery.Search.All.Single(i => i.FilePath == blue).IsFavorite);
+
+        Assert.True(favorites.Search.HasNoMatches);
+        Assert.Equal("No favorites match \"lake\".", favorites.Search.NoMatchesText);
+        favorites.Search.ClearSearch();
+        Assert.Equal([EarlierFavorite, sea], favorites.Items.Select(i => i.FilePath));
+        Assert.Equal([sea], gallery.Items.Select(i => i.FilePath));
+    }
+
+    // Another search starts its list at the top, and a second view (a recreated screen) finds
+    // the text and the matches still there.
+    [Fact]
+    public async Task ASearch_StartsAtTheTop_AndStaysForASecondView()
+    {
+        await LakesAndASeaAsync();
+        using var gallery = CreateGallery();
+        await gallery.EnsureLoadedAsync();
+        gallery.ScrollOffset = 1234;
+
+        await TestHelpers.SearchAsync(gallery.Search, "lake");
+        Assert.Equal(0, gallery.ScrollOffset);
+
+        await gallery.EnsureLoadedAsync();
+        Assert.Equal("lake", gallery.Search.SearchText);
+        Assert.Equal(2, gallery.Items.Count);
+    }
+
     // The view model outlives the screen: a view built for a recreated screen finds the same
     // cards (not listed again), the confirmation line still within its three seconds, and the
     // place in the list.

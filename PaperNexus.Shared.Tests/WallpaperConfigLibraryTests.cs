@@ -67,6 +67,89 @@ public class WallpaperConfigLibraryTests : IDisposable
         vm.Cleanup();
     }
 
+    // --- Searching (issue #251) ---
+
+    // A shown card's buttons act on its own picture, and the Gallery's reload (its tab chosen
+    // again, or Refresh) keeps the search.
+    [Fact]
+    public async Task Gallery_Searched_CardsActOnTheirOwnPicture_AndAReloadKeepsTheSearch()
+    {
+        var sea = AddPicture("Sea - a.png", minutesAgo: 1);
+        var blue = AddPicture("Blue lake - b.png", minutesAgo: 5);
+        var green = AddPicture("Green Lake - c.png", minutesAgo: 9);
+        var vm = await OpenWindowAsync(sea);
+        await TestHelpers.SearchAsync(vm.GallerySearch, "lake");
+        Assert.Equal([blue, green], vm.GalleryItems.Select(g => g.FilePath));
+
+        vm.GalleryItems[1].ToggleFavoriteCommand.Execute(null);
+        vm.GalleryItems[1].ToggleBanCommand.Execute(null);
+        await WaitForAsync(() => vm.GalleryItems[1].IsFavorite && vm.GalleryItems[1].IsBanned);
+        vm.GalleryItems[0].DeleteCommand.Execute(null);
+        await WaitForAsync(() => vm.StatusMessage == "✓ Wallpaper deleted.");
+        Assert.Equal([green], vm.GalleryItems.Select(g => g.FilePath));
+        Assert.False(File.Exists(blue));
+
+        var saved = await _store.LoadAsync();
+        Assert.Equal([green], saved.FavoriteWallpapers);
+        Assert.Equal([green], saved.BannedWallpapers);
+
+        var hill = AddPicture("Hill - d.png");
+        var frozen = AddPicture("Frozen lake - e.png", minutesAgo: 2);
+        vm.LoadGalleryCommand.Execute(null);
+        await WaitForAsync(() => vm.StatusMessage == "✓ 4 images loaded.");
+        Assert.Equal([frozen, green], vm.GalleryItems.Select(g => g.FilePath));
+
+        vm.GallerySearch.ClearSearch();
+        Assert.Equal([hill, sea, frozen, green], vm.GalleryItems.Select(g => g.FilePath));
+        vm.Cleanup();
+    }
+
+    // Deleting the last match: the window says nothing matches, and the hidden pictures stay.
+    [Fact]
+    public async Task Gallery_Searched_DeletingTheLastMatch_LeavesNoMatches()
+    {
+        var sea = AddPicture("Sea - a.png", minutesAgo: 1);
+        AddPicture("Lake - b.png", minutesAgo: 5);
+        var vm = await OpenWindowAsync(sea);
+        await TestHelpers.SearchAsync(vm.GallerySearch, "lake");
+
+        vm.GalleryItems.Single().DeleteCommand.Execute(null);
+        await WaitForAsync(() => vm.GallerySearch.HasNoMatches);
+
+        Assert.Equal("No wallpapers match \"lake\".", vm.GallerySearch.NoMatchesText);
+        vm.GallerySearch.ClearSearch();
+        Assert.Equal([sea], vm.GalleryItems.Select(g => g.FilePath));
+        vm.Cleanup();
+    }
+
+    // Hearts and deletes made outside the Favorites tab reach the cards its search hides: a
+    // hidden favorite is never added twice, and a removed one is gone when the search ends.
+    [Fact]
+    public async Task Favorites_Searched_FollowChangesToHiddenCards()
+    {
+        var sea = AddPicture("Sea - a.png", minutesAgo: 1);
+        var lake = AddPicture("Lake - b.png", minutesAgo: 5);
+        var hill = AddPicture("Hill - c.png", minutesAgo: 9);
+        await TestHelpers.WriteSettingsAsync(_store, _folder, currentWallpaperPath: sea);
+        await _store.UpdateAsync(latest => latest.FavoriteWallpapers = [lake, hill]);
+        var vm = TestHelpers.CreateViewModel(_store);
+        await vm.LoadAsync();
+        await TestHelpers.SearchAsync(vm.FavoritesSearch, "lake");
+        Assert.Equal([lake], vm.FavoriteWallpapers.Select(f => f.FilePath));
+
+        vm.ToggleFavoriteCommand.Execute(null);
+        await WaitForAsync(() => vm.FavoritesSearch.All.Count == 3);
+        Assert.Equal([lake], vm.FavoriteWallpapers.Select(f => f.FilePath));
+        vm.LoadGalleryCommand.Execute(null);
+        await WaitForAsync(() => vm.GalleryItems.Count == 3);
+        vm.GalleryItems.Single(g => g.FilePath == hill).ToggleFavoriteCommand.Execute(null);
+        await WaitForAsync(() => vm.FavoritesSearch.All.Count == 2);
+
+        vm.FavoritesSearch.ClearSearch();
+        Assert.Equal([lake, sea], vm.FavoriteWallpapers.Select(f => f.FilePath));
+        vm.Cleanup();
+    }
+
     [Fact]
     public async Task LoadGallery_FolderMissing_SaysSo()
     {

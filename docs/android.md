@@ -194,6 +194,40 @@ Avalonia's Android accessibility gives the cards to TalkBack in that order. Meas
 04, 05, 06, 07, top to bottom as on the screen. Scrolling is unchanged: the cards keep their
 places and pictures while swiping both ways.
 
+## Searching a list (issue #251)
+
+Gallery, Favorites and Sources each have a search box fixed above the list (on Sources under Add
+and Download now): the shared `SearchBox`, at the phone's sizes from `Views/SearchBoxStyles.axaml`
+(48 dp, `BodyFontSize`). The rows and the search are the view model's `Search`, a
+`SearchableList<T>` (`PaperNexus.Shared/ViewModels/`), which the desktop's three lists use too.
+
+- **What matches:** a picture by the title on its card, a source by its name or its web address;
+  never a file name or a schedule. Every typed word must be there, in any order, ignoring capitals
+  and accents ("hamnoy norway" finds "Aurora borealis over Hamnøy in Norway"). The search is applied
+  a quarter of a second after the last key.
+- **No matches:** `No wallpapers match "sweden".` (favorites, sources) in the empty sentence's
+  place. A list with no rows at all keeps its empty sentence.
+- **The list always shows exactly what matches**, whatever changes: a download, a delete, a heart,
+  an edited source. Hidden rows are kept current, so clearing shows everything that happened
+  meanwhile. **Adding a source clears the search**, so the new source is seen.
+- **The text stays** across tabs and a recreated screen, and goes when the app's process ends; it is
+  never saved. Each new search, and clearing it, starts the list at its top.
+- **The keyboard:** the box reaches Android as `inputType=0xb1` (text that filters a list) with a
+  magnifier as the keyboard's action key. Avalonia's Android host sends that key as Enter and leaves
+  the keyboard open, so `SearchBox` puts it away. `KeyboardLift` keeps the list, the confirmation
+  line and the "no matches" sentence above the keyboard. The clear button puts the cursor back in
+  the box, which opens the keyboard.
+- **A tap never scrolls the list.** Avalonia's `ScrollViewer` brings whatever gets the focus into
+  view, so tapping a button cut off by the bottom of the list moved the list by 72 to 87 pixels
+  (measured, on `main` too). `KeyboardLift` with `tapsScrollTheList: false` turns that off for
+  taps on these three lists; a focus moved by a hardware keyboard still scrolls.
+
+Measured (Release, Android 16 at font scales 1.0 and 2.0, Android 12 at 1.0 and 1.3, 30 pictures and
+four sources with two of one name): a heart, ban, set as current and delete on a found card, and a
+switch, edit and delete on a found source, each changed only that one; when 7 pictures were
+downloaded during a search for "lake", the one that matched showed, and after clearing the new ones
+were at the top of the list.
+
 ## Sources
 
 The rules for sources (listing, adding, editing, deleting, turning on and off, the checks a
@@ -205,7 +239,7 @@ sentence both devices show. The phone's `SourcesViewModel` lists the rows (`Sour
 with the desktop window) and holds the open form (`SourceFormViewModel`, shared with the desktop
 dialog).
 
-- **The tab:** "Add" and "Download now" across the top; one row per source with its name, an
+- **The tab:** "Add" and "Download now" across the top, then the search box; one row per source with its name, an
   on/off switch, and edit and delete buttons (48 dp) on the row. With no sources: "No sources
   yet. Tap Add to create one."
 - **Every tap shows a line** under the list for three seconds, the Gallery's strip:
@@ -483,6 +517,7 @@ Whatever the person is looking at survives Android destroying and recreating the
   subscription on a view model and is never updated by one. The view models subscribe to the
   switcher and the library once, for the process.
 - A recreated screen opens on the same tab, with the same cards (not listed again), the same
+  search text and matches, the same
   confirmation line while it is within its three seconds, and the list at the same place
   (`ListPlace`; rows whose titles wrap to two lines can put it a fraction of a row off).
 - Thumbnails are still released when a tab leaves the screen, and loaded again for the cards in
@@ -1135,7 +1170,8 @@ There is no Android test project: a `net10.0` test project cannot reference a
 tested there: the canvas math (`WallpaperCanvas.ForScreen`), fitting and rendering for a
 canvas (`WallpaperFittingTests`), the switcher with a canvas or a refusal
 (`SwitchWallpaperDeviceTests`), the Current tab's states (`CurrentWallpaperViewModelTests`),
-the picture library (`WallpaperLibraryTests`), the Gallery and Favorites tabs
+the picture library (`WallpaperLibraryTests`), the searchable lists and the search box
+(`SearchableListTests`, `SearchBoxTests`), the Gallery and Favorites tabs
 (`PictureListViewModelTests`), the source rules (`WallpaperSourcesTests`), the add or edit form
 (`SourceFormViewModelTests`), the Sources tab (`SourcesViewModelTests`), Download now's
 sentences (`DownloadOutcomeTests`), the Settings tab (`SettingsViewModelTests`, with the

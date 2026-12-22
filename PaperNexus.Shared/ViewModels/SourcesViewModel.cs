@@ -55,18 +55,23 @@ public sealed partial class SourcesViewModel : ObservableObject, IScrollPlace, I
         _downloadWallpapers = downloadWallpapers.ThrowIfNull();
         _logger = logger.ThrowIfNull();
         _screenContext = SynchronizationContext.Current;
-        Items.CollectionChanged += (_, _) => OnPropertyChanged(nameof(IsEmpty));
+        Search.PropertyChanged += (_, _) => OnPropertyChanged(nameof(IsEmpty));
+        Search.SearchApplied += OnSearchApplied;
         _sources.Changed += OnSourcesChanged;
         _scheduledFailures = scheduledFailures;
         if (_scheduledFailures is not null)
             _scheduledFailures.Changed += OnScheduledFailuresChanged;
     }
 
-    public ObservableCollection<SourceItem> Items { get; } = [];
+    // Every source's row, and the search box's text.
+    public SearchableList<SourceItem> Search { get; } = SearchableLists.Sources();
+
+    // The rows the tab shows: all of them, or the ones that match the search.
+    public ReadOnlyObservableCollection<SourceItem> Items => Search.Shown;
 
     public string EmptyText => EmptySentence;
 
-    public bool IsEmpty => IsLoaded && Items.Count == 0;
+    public bool IsEmpty => IsLoaded && Search.All.Count == 0;
 
     public bool IsFormOpen => Form is not null;
 
@@ -136,7 +141,7 @@ public sealed partial class SourcesViewModel : ObservableObject, IScrollPlace, I
         {
             var sources = await _sources.ListAsync();
             if (listing == Volatile.Read(ref _listing))
-                SourceItem.Reconcile(Items, sources, CreateItem);
+                Search.Change(all => SourceItem.Reconcile(all, sources, CreateItem));
         }
         catch (Exception ex)
         {
@@ -148,6 +153,9 @@ public sealed partial class SourcesViewModel : ObservableObject, IScrollPlace, I
             IsLoaded = true;
         }
     }
+
+    // Another search's rows start at the top of the list, also when the tab is off the screen.
+    private void OnSearchApplied() => ScrollOffset = 0;
 
     // Opens an empty form, as the desktop's Add button does.
     [RelayCommand]
@@ -197,17 +205,23 @@ public sealed partial class SourcesViewModel : ObservableObject, IScrollPlace, I
         if (form is not null)
             form.Finished -= OnFormFinished;
         Form = null;
+        // Adding ends the search, so the list shows the new source with the rest; an edited
+        // source stays only while it matches (issue #251)
+        if (saved && form is { IsEditing: false })
+            Search.ClearSearch();
         if (saved)
             Status.Show(SavedText, StatusTone.Success);
     }
 
-    // Deletes without asking, as the desktop does.
+    // Deletes without asking, as the desktop does. The rows are listed again rather than this one
+    // taken out: once the first of two same-named sources is deleted its key names the second, and
+    // a listing that finished first may already have given this row to it.
     private async Task DeleteSourceAsync(SourceItem item)
     {
         try
         {
             await _sources.DeleteAsync(item.Key);
-            Items.Remove(item);
+            await LoadAsync();
             Status.Show(SavedText, StatusTone.Success);
         }
         catch (Exception ex)
@@ -263,5 +277,6 @@ public sealed partial class SourcesViewModel : ObservableObject, IScrollPlace, I
             _scheduledFailures.Changed -= OnScheduledFailuresChanged;
         Form?.StopTest();
         Status.Dispose();
+        Search.Dispose();
     }
 }
