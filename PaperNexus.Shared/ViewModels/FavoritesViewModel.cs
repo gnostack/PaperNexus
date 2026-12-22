@@ -13,7 +13,7 @@ public sealed class FavoritesViewModel : PictureListViewModel
         ISwitchWallpaper switchWallpaper,
         IWallpaperApplier wallpaperApplier,
         ILogger<FavoritesViewModel> logger)
-        : base(library, switchWallpaper, wallpaperApplier, logger)
+        : base(SearchableLists.Favorites(), library, switchWallpaper, wallpaperApplier, logger)
     {
     }
 

@@ -31,17 +31,20 @@ public abstract partial class PictureListViewModel : ObservableObject, IScrollPl
     private bool _isLoaded;
 
     protected PictureListViewModel(
+        SearchableList<GalleryItem> search,
         IWallpaperLibrary library,
         ISwitchWallpaper switchWallpaper,
         IWallpaperApplier wallpaperApplier,
         ILogger logger)
     {
+        Search = search.ThrowIfNull();
         Library = library.ThrowIfNull();
         _switchWallpaper = switchWallpaper.ThrowIfNull();
         _wallpaperApplier = wallpaperApplier.ThrowIfNull();
         Logger = logger.ThrowIfNull();
         _screenContext = SynchronizationContext.Current;
-        Items.CollectionChanged += (_, _) => OnPropertyChanged(nameof(IsEmpty));
+        Search.PropertyChanged += (_, _) => OnPropertyChanged(nameof(IsEmpty));
+        Search.SearchApplied += OnSearchApplied;
         Library.Changed += OnLibraryChanged;
     }
 
@@ -49,12 +52,16 @@ public abstract partial class PictureListViewModel : ObservableObject, IScrollPl
 
     protected ILogger Logger { get; }
 
-    public ObservableCollection<GalleryItem> Items { get; } = [];
+    // Every card of the tab, and the search box's text.
+    public SearchableList<GalleryItem> Search { get; }
+
+    // The cards the tab shows: all of them, or the ones that match the search.
+    public ReadOnlyObservableCollection<GalleryItem> Items => Search.Shown;
 
     // The tab's sentence when it has no pictures, shown only once it has looked.
     public abstract string EmptyText { get; }
 
-    public bool IsEmpty => IsLoaded && Items.Count == 0;
+    public bool IsEmpty => IsLoaded && Search.All.Count == 0;
 
     // The line that confirms each tap.
     public StatusLine Status { get; } = new();
@@ -135,12 +142,12 @@ public abstract partial class PictureListViewModel : ObservableObject, IScrollPl
     // Shows a line for three seconds, replacing any earlier one; hold keeps it until the next.
     protected void ShowStatus(string message, StatusTone tone, bool hold = false) => Status.Show(message, tone, hold);
 
-    // Finds the card for a path, or null.
+    // Finds the card for a path, shown or hidden by the search, or null.
     protected GalleryItem? FindItem(string? path)
     {
         if (path is null)
             return null;
-        var item = Items.FirstOrDefault(i => i.FilePath.Equals(path, StringComparison.OrdinalIgnoreCase));
+        var item = Search.All.FirstOrDefault(i => i.FilePath.Equals(path, StringComparison.OrdinalIgnoreCase));
         return item;
     }
 
@@ -150,37 +157,46 @@ public abstract partial class PictureListViewModel : ObservableObject, IScrollPl
         var item = FindItem(path);
         if (item is null)
             return;
-        Items.Remove(item);
+        Search.Change(all => all.Remove(item));
         item.DisposeThumbnail();
     }
 
-    // Brings the cards into the order of pictures, reusing the card already shown for a path.
+    // Brings the cards into the order of pictures, reusing the card already made for a path. A
+    // card the search hides is kept current with the rest.
     private void Reconcile(IReadOnlyList<LibraryPicture> pictures)
     {
-        for (var index = 0; index < pictures.Count; index++)
+        var gone = new List<GalleryItem>();
+        Search.Change(all =>
         {
-            var picture = pictures[index];
-            var existing = FindItem(picture.Path);
-            if (existing is null)
+            for (var index = 0; index < pictures.Count; index++)
             {
-                Items.Insert(index, CreateItem(picture));
-                continue;
+                var picture = pictures[index];
+                var existing = FindItem(picture.Path);
+                if (existing is null)
+                {
+                    all.Insert(index, CreateItem(picture));
+                    continue;
+                }
+
+                existing.IsFavorite = picture.IsFavorite;
+                existing.IsBanned = picture.IsBanned;
+                var at = all.IndexOf(existing);
+                if (at != index)
+                    all.Move(at, index);
             }
 
-            existing.IsFavorite = picture.IsFavorite;
-            existing.IsBanned = picture.IsBanned;
-            var at = Items.IndexOf(existing);
-            if (at != index)
-                Items.Move(at, index);
-        }
-
-        while (Items.Count > pictures.Count)
-        {
-            var last = Items[^1];
-            Items.RemoveAt(Items.Count - 1);
-            last.DisposeThumbnail();
-        }
+            while (all.Count > pictures.Count)
+            {
+                gone.Add(all[^1]);
+                all.RemoveAt(all.Count - 1);
+            }
+        });
+        foreach (var item in gone)
+            item.DisposeThumbnail();
     }
+
+    // Another search's cards start at the top of the list, also when the tab is off the screen.
+    private void OnSearchApplied() => ScrollOffset = 0;
 
     // Raised on a background thread; applied on the screen's thread. Ignored until the tab
     // has loaded, since its first load reads everything anyway.
@@ -215,7 +231,8 @@ public abstract partial class PictureListViewModel : ObservableObject, IScrollPl
         _isDisposed = true;
         Library.Changed -= OnLibraryChanged;
         Status.Dispose();
-        foreach (var item in Items)
+        Search.Dispose();
+        foreach (var item in Search.All)
             item.DisposeThumbnail();
     }
 }

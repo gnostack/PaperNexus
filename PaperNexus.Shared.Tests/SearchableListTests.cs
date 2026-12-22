@@ -29,17 +29,6 @@ public class SearchableListTests
 
     private static string[] Names(SearchableList<Row> list) => list.Shown.Select(row => row.Name).ToArray();
 
-    // Types a search and waits until the list shows it.
-    private static async Task SearchAsync(SearchableList list, string text)
-    {
-        var applied = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        void OnApplied() => applied.TrySetResult();
-        list.SearchApplied += OnApplied;
-        list.SearchText = text;
-        await applied.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        list.SearchApplied -= OnApplied;
-    }
-
     [Theory]
     [InlineData("norway", true)]
     [InlineData("NORWAY", true)]
@@ -100,17 +89,17 @@ public class SearchableListTests
     {
         using var gallery = SearchableLists.Gallery();
         gallery.Change(all => all.Add(new GalleryItem("/p/Lake - decade.jpg", false, false, _ => Task.CompletedTask, _ => Task.CompletedTask, _ => Task.CompletedTask, _ => Task.CompletedTask)));
-        await SearchAsync(gallery, "lake");
+        await TestHelpers.SearchAsync(gallery, "lake");
         Assert.Single(gallery.Shown);
-        await SearchAsync(gallery, "dec");
+        await TestHelpers.SearchAsync(gallery, "dec");
         Assert.Empty(gallery.Shown);
 
         using var sources = SearchableLists.Sources();
         var fields = new SourceFields("Bing", "https://peapix.test/feed", "$[*].imageUrl", "$[*].title", "0 */8 * * *", true);
         sources.Change(all => all.Add(new SourceItem(new ListedSource(new SourceKey("Bing", 0), fields), _ => { }, _ => Task.CompletedTask, (_, _) => Task.CompletedTask)));
-        await SearchAsync(sources, "peapix");
+        await TestHelpers.SearchAsync(sources, "peapix");
         Assert.Single(sources.Shown);
-        await SearchAsync(sources, "*/8");
+        await TestHelpers.SearchAsync(sources, "*/8");
         Assert.Empty(sources.Shown);
     }
 
@@ -119,7 +108,7 @@ public class SearchableListTests
     {
         using var list = Create(new Row("b lake"), new Row("sea"), new Row("a lake"));
 
-        await SearchAsync(list, "lake");
+        await TestHelpers.SearchAsync(list, "lake");
         Assert.Equal(["b lake", "a lake"], Names(list));
         Assert.True(list.HasSearchText);
         Assert.Equal(3, list.All.Count);
@@ -154,7 +143,7 @@ public class SearchableListTests
     public async Task ASpaceAfterTheWords_IsNotANewSearch()
     {
         using var list = Create(new Row("lake"), new Row("sea"));
-        await SearchAsync(list, "lake");
+        await TestHelpers.SearchAsync(list, "lake");
         var applied = 0;
         list.SearchApplied += () => applied++;
 
@@ -195,7 +184,7 @@ public class SearchableListTests
         using var list = Create(new Row("lake"));
         Assert.False(list.HasNoMatches);
 
-        await SearchAsync(list, " norway ");
+        await TestHelpers.SearchAsync(list, " norway ");
         Assert.True(list.HasNoMatches);
         Assert.Equal("No things match \"norway\".", list.NoMatchesText);
 
@@ -211,7 +200,7 @@ public class SearchableListTests
         var lake = new Row("lake");
         var sea = new Row("sea");
         using var list = Create(lake, sea);
-        await SearchAsync(list, "lake");
+        await TestHelpers.SearchAsync(list, "lake");
 
         list.Change(all => all.Insert(0, new Row("new lake")));
         list.Change(all => all.Add(new Row("new sea")));
@@ -245,7 +234,7 @@ public class SearchableListTests
                 removed.Add(row);
         };
 
-        await SearchAsync(list, "lake");
+        await TestHelpers.SearchAsync(list, "lake");
         list.ClearSearch();
 
         Assert.DoesNotContain(lake, removed);

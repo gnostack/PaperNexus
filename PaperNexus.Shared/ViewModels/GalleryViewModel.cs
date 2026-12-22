@@ -20,7 +20,7 @@ public sealed class GalleryViewModel : PictureListViewModel
         IWallpaperApplier wallpaperApplier,
         EasterEggRequests easterEggs,
         ILogger<GalleryViewModel> logger)
-        : base(library, switchWallpaper, wallpaperApplier, logger)
+        : base(SearchableLists.Gallery(), library, switchWallpaper, wallpaperApplier, logger)
     {
         _easterEggs = easterEggs.ThrowIfNull();
     }
