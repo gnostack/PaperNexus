@@ -183,6 +183,33 @@ Use `IsEnabled` only when the control should remain visible but inactive (e.g. a
 </Button>
 ```
 
+### Search box (tab toolbars)
+
+Each list a person can search has a `SearchBox` (`PaperNexus.Shared/Views/`, shared with the phone)
+in its tab's toolbar row, filling the width beside the toolbar's buttons. It is always on the
+screen, also over an empty list. Its `DataContext` is the list's `SearchableList<T>`, which holds
+the text, the rows and the "no matches" sentence; `Results` is the list (or the scroll pane around
+it) that starts at its top for each new search.
+
+```xml
+<v:SearchBox Grid.Column="2"
+             DataContext="{Binding GallerySearch}"
+             Results="{Binding #GalleryScroller}"/>
+...
+<Panel>
+    <ScrollViewer x:Name="GalleryScroller">...</ScrollViewer>
+    <TextBlock Classes="noMatches"
+               Text="{Binding GallerySearch.NoMatchesText}"
+               IsVisible="{Binding GallerySearch.HasNoMatches}"/>
+</Panel>
+```
+
+The magnifier marks the box and its placeholder ("Search gallery") is also its spoken name. The
+placeholder is `#A0A0A0`: Fluent's own measured 2.3:1 to 2.5:1 on the box, under the 4.5:1 text
+needs. The clear button keeps its place while hidden, so nothing moves when typing starts. Clearing,
+by the button or Esc, leaves the cursor in the box. Esc skips a playing easter egg first
+(`MainWindow` takes that key on its way down to the box).
+
 ### Row action buttons (inside list item DataTemplates)
 
 ```xml
@@ -260,6 +287,7 @@ number box's inner text box and arrows are named. The rest is set where the cont
 | Button showing text | Nothing to set, and no `icon` class: its text is its name |
 | Field with a label above it | `AutomationProperties.LabeledBy="{Binding #FolderLabel}"`, the label's `x:Name` |
 | Field with no label of its own | `AutomationProperties.Name="Interval unit"` |
+| Search box | Nothing to set: `SearchBox` is named by its list's `SearchLabel` |
 | Tab list | `AutomationProperties.Name="Wallpapers"` |
 | List on a tab | `AutomationProperties.Name`, the tab's name |
 | `ListBox` row | A `ListBoxItem` style setting `AutomationProperties.Name` to the row's title; without it the row is announced as its view model's type name |
