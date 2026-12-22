@@ -23,9 +23,7 @@
 
         <ScrollViewer x:Name="Scroller" Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
             <ItemsControl x:Name="Cards"
-                          ItemsSource="{Binding Items}"
-                          ContainerPrepared="OnContainerPrepared"
-                          ContainerClearing="OnContainerClearing">
+                          ItemsSource="{Binding Items}">
                 <!-- Virtualizes like VirtualizingStackPanel, and a screen reader hears the cards
                      in screen order after scrolling back up (issue #259) -->
                 <ItemsControl.ItemsPanel>

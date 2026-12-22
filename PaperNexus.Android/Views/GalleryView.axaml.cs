@@ -12,6 +12,7 @@ public partial class GalleryView : UserControl
     public GalleryView()
     {
         InitializeComponent();
+        _ = new CardThumbnails(Cards);
         _place = new ListPlace(this, Scroller);
         // The search box is always on the screen, so a tap never scrolls the list
         _ = new KeyboardLift(this, Layout, Scroller, tapsScrollTheList: false);
@@ -20,17 +21,6 @@ public partial class GalleryView : UserControl
     protected override void OnAttachedToVisualTree(Avalonia.VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        CardThumbnails.LoadRealized(Cards);
         _place.Restore();
     }
-
-    protected override void OnDetachedFromVisualTree(Avalonia.VisualTreeAttachmentEventArgs e)
-    {
-        base.OnDetachedFromVisualTree(e);
-        CardThumbnails.ReleaseAll(Cards);
-    }
-
-    private void OnContainerPrepared(object? sender, ContainerPreparedEventArgs e) => CardThumbnails.Load(Cards, e);
-
-    private void OnContainerClearing(object? sender, ContainerClearingEventArgs e) => CardThumbnails.Release(e);
 }
