@@ -230,7 +230,7 @@ Drive the window through AT-SPI (`gi.require_version('Atspi', '2.0')`): find the
 `get_process_id()` is the app's, walk its children, and
 
 - press a button with `get_action_iface().do_action(0)`; a button's tooltip is its accessible
-  description, and a checkbox's label its name;
+  description (and its name too when it shows only an icon), and a checkbox's label its name;
 - type into a text box with `Atspi.EditableText.set_text_contents(node.get_editable_text_iface(), text)`;
 - read a status or refusal line from the labels' names.
 
@@ -265,12 +265,26 @@ An element's accessible name is what a screen reader says for it. Avalonia 12.2.
 (`ControlAutomationPeer`); a content control such as a tab next takes its header's text when the
 header shows a `TextBlock`, and last the first text anywhere in its content
 (`ContentControlAutomationPeer`). An element with no name at all is reported to AT-SPI by its class
-name (`AtSpiNode.GetAccessibleName`), so a node named "TabItem" or "TabControl" has no name of its
-own. The settings window's tabs are named by their headers, which are plain text (issue #260; the
+name (`AtSpiNode.GetAccessibleName`), so in Avalonia's own behavior a node named "TabItem" or
+"TabControl" has no name. `PaperNexus/Views/AccessibleNames.axaml` clears the class name of every
+desktop control, so in this app such a node has an empty name. The `explicit-name` attribute is set
+only on a node that has a name of its own. The settings window's tabs are named by their headers, which are plain text (issue #260; the
 pattern is "Tab Headers" in `docs/ui-style-guide.md`); read them from the "page tab" nodes.
 
 Measured on a scratch build (two sources, three pictures, issue #260): with each header a panel
 holding the icon and a `TextBlock`, the tabs were named "Alpha" (the first source), "P01" and "P03"
 (the first card on the page, once opened) or "TabItem" (a page not yet opened, or one with no
 text). With text headers they are "Wallpaper Sources", "Favorites" and "Gallery" whichever tab is
-selected and whatever the pages hold. The tab list itself is still "TabControl" (issue #267).
+selected and whatever the pages hold.
+
+Measured on scratch builds of `main` and the change (issue #267), on every tab, with the interval
+and the cron slideshow settings shown: 476 of the Gallery tab's nodes were layout panels named
+"Grid", "Border" and the like, icon buttons were "Button", fields "TextBox", "NumericUpDown" or
+"NonScrollableComboBox", and source rows "PaperNexus.ViewModels.SourceItem". Now the tab list is
+"Wallpapers", every button, field, list, row and picture has the name "Accessible names" in
+`docs/ui-style-guide.md` gives it, and only layout panels, scroll panes, scroll bars, closed popups
+and empty text lines have no name. Startup time and Gallery scrolling were the same as `main`.
+
+To show the slideshow settings without changing the real wallpaper, seed the throwaway
+`settings.json` with a yearly schedule and an empty download folder, and put a stand-in `gsettings`
+that only writes a log first on the copy's `PATH`.
