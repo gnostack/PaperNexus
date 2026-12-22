@@ -13,7 +13,9 @@ namespace PaperNexus.Views;
 // The pages keep receiving the system bars' insets and Android's back: the page host reads them
 // from the window itself, and this panel takes no inset padding of its own. While an egg plays,
 // back skips it (as Esc does on the desktop) before any page sees it, because this panel joins
-// the window's back event before the page host inside it does. A tap anywhere skips it too.
+// the window's back event before the page host inside it does. A tap anywhere skips it too, when
+// the finger lifts (BackdropTap), so a back swipe, which starts with a finger on the overlay and
+// then takes it away, leaves the egg playing for this panel's back to skip (issue #264).
 public sealed class EasterEggStage : Panel
 {
     // The line under an egg's message, worded for touch (the desktop's says "CLICK OR PRESS ESC").
