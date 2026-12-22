@@ -88,6 +88,7 @@
                             IsVisible="{Binding PreviewImage, Converter={x:Static ObjectConverters.IsNotNull}}">
                         <Grid>
                             <Image Source="{Binding PreviewImage}"
+                                   AutomationProperties.Name="{Binding CurrentWallpaperName}"
                                    Stretch="Uniform"
                                    MaxHeight="170"/>
                             <StackPanel HorizontalAlignment="Right" VerticalAlignment="Bottom"
@@ -115,7 +116,9 @@
                     </Border>
                 </StackPanel>
 
-                <TabControl x:Name="MainTabControl" Padding="0" SelectionChanged="OnTabSelectionChanged">
+                <!-- What a screen reader says for each control is under "Accessible names" in
+                     docs/ui-style-guide.md; a list is named as its tab -->
+                <TabControl x:Name="MainTabControl" AutomationProperties.Name="Wallpapers" Padding="0" SelectionChanged="OnTabSelectionChanged">
                     <!-- Wallpaper Sources tab -->
                     <TabItem Header="Wallpaper Sources">
                         <TabItem.Icon>
@@ -141,7 +144,8 @@
                                               Width="12" Height="12"/>
                                 </Button>
                             </Grid>
-                            <ListBox ItemsSource="{Binding Sources}"
+                            <ListBox AutomationProperties.Name="Wallpaper Sources"
+                                     ItemsSource="{Binding Sources}"
                                      SelectedItem="{Binding SelectedSource}"
                                      Background="#1E1E1E"
                                      BorderBrush="#555"
@@ -158,10 +162,17 @@
                                         <StackPanel/>
                                     </ItemsPanelTemplate>
                                 </ListBox.ItemsPanel>
+                                <!-- Without a name a row is announced as its view model's type name -->
+                                <ListBox.Styles>
+                                    <Style Selector="ListBoxItem" x:DataType="vm:SourceItem">
+                                        <Setter Property="AutomationProperties.Name" Value="{Binding Name}"/>
+                                    </Style>
+                                </ListBox.Styles>
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
                                         <Grid ColumnDefinitions="Auto,8,*,4,Auto,4,Auto" Margin="2,4">
                                             <CheckBox Grid.Column="0"
+                                                      AutomationProperties.Name="{Binding Name}"
                                                       IsChecked="{Binding IsEnabled, Mode=TwoWay}"
                                                       VerticalAlignment="Top"
                                                       Margin="0,2,0,0"/>
@@ -211,6 +222,7 @@
                                           VerticalScrollBarVisibility="Auto">
                                 <!-- Same card as the Gallery; thumbnails load and free through the same handlers -->
                                 <ItemsControl x:Name="FavoritesItemsControl"
+                                              AutomationProperties.Name="Favorites"
                                               ItemsSource="{Binding FavoriteWallpapers}"
                                               ContainerPrepared="OnGalleryContainerPrepared"
                                               ContainerClearing="OnGalleryContainerClearing">
@@ -242,6 +254,7 @@
                                                                           MinWidth="80" MinHeight="60"/>
                                                             </Border>
                                                             <Image Source="{Binding Thumbnail}"
+                                                                   AutomationProperties.Name="{Binding DisplayName}"
                                                                    Stretch="Uniform"
                                                                    HorizontalAlignment="Center"
                                                                    IsVisible="{Binding Thumbnail, Converter={x:Static ObjectConverters.IsNotNull}}"/>
@@ -300,6 +313,7 @@
                             <ScrollViewer HorizontalScrollBarVisibility="Disabled"
                                           VerticalScrollBarVisibility="Auto">
                                 <ItemsControl x:Name="GalleryItemsControl"
+                                              AutomationProperties.Name="Gallery"
                                               ItemsSource="{Binding GalleryItems}"
                                               ContainerPrepared="OnGalleryContainerPrepared"
                                               ContainerClearing="OnGalleryContainerClearing">
@@ -331,6 +345,7 @@
                                                                           MinWidth="80" MinHeight="60"/>
                                                             </Border>
                                                             <Image Source="{Binding Thumbnail}"
+                                                                   AutomationProperties.Name="{Binding DisplayName}"
                                                                    Stretch="Uniform"
                                                                    HorizontalAlignment="Center"
                                                                    IsVisible="{Binding Thumbnail, Converter={x:Static ObjectConverters.IsNotNull}}"/>
@@ -404,9 +419,10 @@
 
                             <!-- Folder: a desktop-only setting, bound to the desktop's own group -->
                             <StackPanel x:Name="FolderSettings" x:DataType="vm:DesktopSettingsViewModel" Spacing="4">
-                                <TextBlock Text="Folder" FontSize="12" Opacity="0.6"/>
+                                <TextBlock x:Name="FolderLabel" Text="Folder" FontSize="12" Opacity="0.6"/>
                                 <Grid ColumnDefinitions="*,8,Auto,4,Auto">
                                     <TextBox Grid.Column="0" Text="{Binding Folder}"
+                                             AutomationProperties.LabeledBy="{Binding #FolderLabel}"
                                              PlaceholderText="e.g. your Pictures folder"/>
                                     <Button Grid.Column="2" Click="BrowseFolder_Click"
                                             ToolTip.Tip="Browse for wallpapers folder"
@@ -436,8 +452,9 @@
 
                             <!-- Saved Resolution -->
                             <StackPanel Spacing="4">
-                                <TextBlock Text="Saved Resolution" FontSize="12" Opacity="0.6"/>
+                                <TextBlock x:Name="ResolutionLabel" Text="Saved Resolution" FontSize="12" Opacity="0.6"/>
                                 <v:NonScrollableComboBox ItemsSource="{x:Static vm:DownloadSettingsViewModel.ResolutionOptions}"
+                                          AutomationProperties.LabeledBy="{Binding #ResolutionLabel}"
                                           SelectedItem="{Binding Download.SelectedResolution}"
                                           HorizontalAlignment="Stretch"/>
                                 <TextBlock Text="{Binding Download.SelectedResolution.Description}"
@@ -449,10 +466,11 @@
 
                             <!-- Retention Days -->
                             <StackPanel Spacing="4">
-                                <TextBlock Text="Retention Period (days)" FontSize="12" Opacity="0.6"/>
+                                <TextBlock x:Name="RetentionLabel" Text="Retention Period (days)" FontSize="12" Opacity="0.6"/>
                                 <v:NonEmptyNumericUpDown Value="{Binding Download.RetentionDays}"
+                                               AutomationProperties.LabeledBy="{Binding #RetentionLabel}"
                                                Minimum="1" Maximum="3650" Increment="30"
-                                               FormatString="0"/>
+                                               FormatString="0" ParsingNumberStyle="Integer"/>
                                 <TextBlock Text="Wallpapers older than this are automatically deleted, favorites are always kept"
                                            FontSize="11" Opacity="0.5" TextWrapping="Wrap"/>
                             </StackPanel>
@@ -470,21 +488,25 @@
                             <StackPanel Spacing="12" IsVisible="{Binding Slideshow.Enabled}">
                                 <!-- Slideshow Schedule -->
                                 <StackPanel Spacing="4">
-                                    <TextBlock Text="Schedule" FontSize="12" Opacity="0.6"/>
+                                    <TextBlock x:Name="ScheduleLabel" Text="Schedule" FontSize="12" Opacity="0.6"/>
                                     <v:NonScrollableComboBox ItemsSource="{x:Static vm:SlideshowSettingsViewModel.ScheduleModeOptions}"
+                                                             AutomationProperties.LabeledBy="{Binding #ScheduleLabel}"
                                                              SelectedItem="{Binding Slideshow.SelectedScheduleMode}"
                                                              HorizontalAlignment="Stretch"/>
                                     <Grid ColumnDefinitions="*,6,Auto" IsVisible="{Binding Slideshow.IsIntervalMode}">
                                         <v:NonEmptyNumericUpDown Grid.Column="0"
+                                                       AutomationProperties.Name="Interval"
                                                        Value="{Binding Slideshow.Interval}"
                                                        Minimum="{Binding Slideshow.IntervalMinimum}"
                                                        Maximum="{Binding Slideshow.IntervalMaximum}"
-                                                       Increment="1" FormatString="0"/>
+                                                       Increment="1" FormatString="0" ParsingNumberStyle="Integer"/>
                                         <v:NonScrollableComboBox Grid.Column="2" Width="100"
+                                                                 AutomationProperties.Name="Interval unit"
                                                                  ItemsSource="{x:Static vm:SlideshowSettingsViewModel.IntervalTypeOptions}"
                                                                  SelectedItem="{Binding Slideshow.SelectedIntervalType}"/>
                                     </Grid>
                                     <TextBox IsVisible="{Binding Slideshow.IsCronMode}"
+                                             AutomationProperties.Name="Cron expression"
                                              Text="{Binding Slideshow.CronExpression}"
                                              PlaceholderText="e.g. */30 * * * *"/>
                                     <TextBlock Text="{Binding Slideshow.ScheduleDescription}"
@@ -496,8 +518,9 @@
 
                                 <!-- Slideshow Order -->
                                 <StackPanel Spacing="4">
-                                    <TextBlock Text="Order" FontSize="12" Opacity="0.6"/>
+                                    <TextBlock x:Name="OrderLabel" Text="Order" FontSize="12" Opacity="0.6"/>
                                     <v:NonScrollableComboBox ItemsSource="{x:Static vm:SlideshowSettingsViewModel.SlideshowOrderOptions}"
+                                              AutomationProperties.LabeledBy="{Binding #OrderLabel}"
                                               SelectedItem="{Binding Slideshow.SelectedOrder}"
                                               HorizontalAlignment="Stretch"/>
                                     <TextBlock Text="{Binding Slideshow.SelectedOrder.Description}"
@@ -513,8 +536,9 @@
                                               ToolTip.Tip="Pick favorites more often during random selection"/>
                                     <StackPanel Spacing="4" IsVisible="{Binding Slideshow.FavoritePriorityEnabled}">
                                         <v:NonEmptyNumericUpDown Value="{Binding Slideshow.FavoritePriorityWeight}"
+                                                       AutomationProperties.Name="Weight"
                                                        Minimum="2" Maximum="20" Increment="1"
-                                                       FormatString="0"/>
+                                                       FormatString="0" ParsingNumberStyle="Integer"/>
                                         <TextBlock Text="Weight: extra selection weight for favorites in random mode"
                                                    FontSize="11" Opacity="0.5" TextWrapping="Wrap"/>
                                     </StackPanel>
@@ -525,8 +549,9 @@
 
                                 <!-- Fill Style -->
                                 <StackPanel Spacing="4">
-                                    <TextBlock Text="Fill Style" FontSize="12" Opacity="0.6"/>
+                                    <TextBlock x:Name="FillStyleLabel" Text="Fill Style" FontSize="12" Opacity="0.6"/>
                                     <v:NonScrollableComboBox ItemsSource="{Binding Slideshow.FillStyleOptions}"
+                                              AutomationProperties.LabeledBy="{Binding #FillStyleLabel}"
                                               SelectedItem="{Binding Slideshow.SelectedFillStyle}"
                                               HorizontalAlignment="Stretch"/>
                                     <TextBlock Text="{Binding Slideshow.SelectedFillStyle.Description}"
@@ -578,8 +603,9 @@
                             <StackPanel Spacing="8" Margin="24,0,0,0"
                                         IsVisible="{Binding Annotation.AnnotateWallpaper}">
                                 <StackPanel Spacing="4">
-                                    <TextBlock Text="Font" FontSize="12" Opacity="0.6"/>
+                                    <TextBlock x:Name="FontLabel" Text="Font" FontSize="12" Opacity="0.6"/>
                                     <v:NonScrollableComboBox ItemsSource="{Binding Annotation.FontFamilyOptions}"
+                                                  AutomationProperties.LabeledBy="{Binding #FontLabel}"
                                                   SelectedItem="{Binding Annotation.FontFamily}"
                                                   HorizontalAlignment="Stretch"/>
                                     <TextBlock Text="Typeface used to render the annotation text"
@@ -587,23 +613,26 @@
                                 </StackPanel>
                                 <Grid ColumnDefinitions="*,12,*" >
                                     <StackPanel Grid.Column="0" Spacing="4">
-                                        <TextBlock Text="Size" FontSize="12" Opacity="0.6"/>
+                                        <TextBlock x:Name="FontSizeLabel" Text="Size" FontSize="12" Opacity="0.6"/>
                                         <!-- Font size is an absolute point size, so a title that
                                              reads well on 1080p is tiny on a 4K wallpaper. The cap
                                              is high enough to dial in a large image by hand. -->
                                         <v:NonEmptyNumericUpDown Value="{Binding Annotation.FontSize}"
+                                                       AutomationProperties.LabeledBy="{Binding #FontSizeLabel}"
                                                        Minimum="8" Maximum="200" Increment="2"
-                                                       FormatString="0"/>
+                                                       FormatString="0" ParsingNumberStyle="Integer"/>
                                     </StackPanel>
                                     <StackPanel Grid.Column="2" Spacing="4">
-                                        <TextBlock Text="Color (hex)" FontSize="12" Opacity="0.6"/>
+                                        <TextBlock x:Name="FontColorLabel" Text="Color (hex)" FontSize="12" Opacity="0.6"/>
                                         <TextBox Text="{Binding Annotation.Color}"
+                                                 AutomationProperties.LabeledBy="{Binding #FontColorLabel}"
                                                  PlaceholderText="#F5F5F5"/>
                                     </StackPanel>
                                 </Grid>
                                 <StackPanel Spacing="4">
-                                    <TextBlock Text="Position" FontSize="12" Opacity="0.6"/>
+                                    <TextBlock x:Name="AnnotationPositionLabel" Text="Position" FontSize="12" Opacity="0.6"/>
                                     <v:NonScrollableComboBox ItemsSource="{x:Static vm:AnnotationSettingsViewModel.AnnotationPositionOptions}"
+                                                  AutomationProperties.LabeledBy="{Binding #AnnotationPositionLabel}"
                                                   SelectedItem="{Binding Annotation.SelectedPosition}"
                                                   HorizontalAlignment="Stretch"/>
                                     <TextBlock Text="{Binding Annotation.SelectedPosition.Description}"
