@@ -19,6 +19,11 @@
          with Avalonia. -->
     <PackageReference Include="Avalonia.Skia" Version="12.2.2" />
     <PackageReference Include="Avalonia.HarfBuzz" Version="12.2.2" />
+    <!-- Avalonia's headless platform, for the tests that put a control in a window and send it
+         input (HeadlessSession). Only the core package: Avalonia.Headless.XUnit
+         12.2.2 needs xUnit v3, and these tests run on xUnit v2. Keep the version equal to
+         Avalonia's: it moves with Avalonia. -->
+    <PackageReference Include="Avalonia.Headless" Version="12.2.2" />
   </ItemGroup>
 
   <ItemGroup>

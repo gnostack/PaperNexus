@@ -1139,7 +1139,7 @@ the picture library (`WallpaperLibraryTests`), the Gallery and Favorites tabs
 (`PictureListViewModelTests`), the source rules (`WallpaperSourcesTests`), the add or edit form
 (`SourceFormViewModelTests`), the Sources tab (`SourcesViewModelTests`), Download now's
 sentences (`DownloadOutcomeTests`), the Settings tab (`SettingsViewModelTests`, with the
-shared groups' own tests), the number boxes (`NonEmptyNumericUpDownTests`), the Konami strokes (`KonamiGesturesTests`), and the long-press menu's
+shared groups' own tests), the number boxes (`NonEmptyNumericUpDownTests`), the backdrop tap and the egg overlay's click, in a headless window (`BackdropTapTests`), the Konami strokes (`KonamiGesturesTests`), and the long-press menu's
 change and its pop-up sentences (`BackgroundWorkTests`, `SwitchWallpaperDeviceTests`).
 The Android classes only pass Android's numbers and calls through; they are verified on the
 emulator.
