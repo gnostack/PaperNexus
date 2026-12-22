@@ -60,10 +60,11 @@
                                                     ToolTip.Tip="Set as current wallpaper">
                                                 <PathIcon Data="M8 5V19L19 12Z"/>
                                             </Button>
-                                            <Button Classes="onPicture"
-                                                    Command="{Binding ToggleFavoriteCommand}"
-                                                    IsEnabled="{Binding CanAct}"
-                                                    ToolTip.Tip="{Binding FavoriteToolTip}">
+                                            <views:OnOffButton Classes="onPicture"
+                                                               Command="{Binding ToggleFavoriteCommand}"
+                                                               IsChecked="{Binding IsFavorite, Mode=OneWay}"
+                                                               IsEnabled="{Binding CanAct}"
+                                                               ToolTip.Tip="Favorite">
                                                 <Panel>
                                                     <!-- Material Design icon "favorite_border" (Google, Apache License 2.0) -->
                                                     <PathIcon Data="M16.5 3c-1.74 0-3.41.81-4.5 2.09C10.91 3.81 9.24 3 7.5 3 4.42 3 2 5.42 2 8.5c0 3.78 3.4 6.86 8.55 11.54L12 21.35l1.45-1.32C18.6 15.36 22 12.28 22 8.5 22 5.42 19.58 3 16.5 3zm-4.4 15.55l-.1.1-.1-.1C7.14 14.24 4 11.39 4 8.5 4 6.5 5.5 5 7.5 5c1.54 0 3.04.99 3.57 2.36h1.87C13.46 5.99 14.96 5 16.5 5c2 0 3.5 1.5 3.5 3.5 0 2.89-3.14 5.74-7.9 10.05z"
@@ -73,19 +74,20 @@
                                                               Foreground="#E06C75"
                                                               IsVisible="{Binding IsFavorite}"/>
                                                 </Panel>
-                                            </Button>
+                                            </views:OnOffButton>
                                         </StackPanel>
 
                                         <!-- Ban and delete -->
                                         <StackPanel Orientation="Horizontal" Spacing="8" Margin="8"
                                                     HorizontalAlignment="Right" VerticalAlignment="Bottom">
-                                            <Button Classes="onPicture"
-                                                    Command="{Binding ToggleBanCommand}"
-                                                    IsEnabled="{Binding CanAct}"
-                                                    ToolTip.Tip="Ban/unban from rotation">
+                                            <views:OnOffButton Classes="onPicture"
+                                                               Command="{Binding ToggleBanCommand}"
+                                                               IsChecked="{Binding IsBanned, Mode=OneWay}"
+                                                               IsEnabled="{Binding CanAct}"
+                                                               ToolTip.Tip="Ban from rotation">
                                                 <PathIcon Classes="ban" Classes.active="{Binding IsBanned}"
                                                           Data="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.42 0-8-3.58-8-8 0-1.85.63-3.55 1.69-4.9L16.9 18.31C15.55 19.37 13.85 20 12 20zm6.31-3.1L7.1 5.69C8.45 4.63 10.15 4 12 4c4.42 0 8 3.58 8 8 0 1.85-.63 3.55-1.69 4.9z"/>
-                                            </Button>
+                                            </views:OnOffButton>
                                             <Button Classes="onPicture"
                                                     Command="{Binding DeleteCommand}"
                                                     IsEnabled="{Binding CanAct}"

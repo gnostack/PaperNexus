@@ -87,7 +87,6 @@ public partial class CurrentWallpaperViewModel : ObservableObject, IDisposable
     private string _title = string.Empty;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(FavoriteToolTip))]
     private bool _isFavorite;
 
     // False when the phone forbids changing the wallpaper; Next and Random then stay dimmed.
@@ -155,8 +154,6 @@ public partial class CurrentWallpaperViewModel : ObservableObject, IDisposable
 
     // The short line under the buttons that confirms a heart or a delete, for three seconds.
     public StatusLine Status { get; } = new();
-
-    public string FavoriteToolTip => IsFavorite ? "Remove from favorites" : "Add to favorites";
 
     public bool IsWorking
     {

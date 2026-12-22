@@ -114,6 +114,7 @@ PaperNexus/
 │       ├── CardThumbnailHolder.cs      # Gallery thumbnails held only while a list shows the card (both apps)
 │       ├── PictureFrame.cs             # 16:9 picture box (at most MaxHeight tall) so every card has the same height (both apps)
 │       ├── NonEmptyNumericUpDown.cs    # Number box that keeps its number when emptied (every settings number, both apps)
+│       ├── OnOffButton.cs              # A button that tells a screen reader whether it is on: the heart and the ban (both apps)
 │       ├── SearchBox.axaml(.cs)        # The search box above each list (both apps)
 │       └── ScreenOrderVirtualizingStackPanel.cs # Picture lists' items panel: virtualizes, screen readers hear cards in screen order (both apps)
 ├── PaperNexus.Shared.Tests/             # Tests for PaperNexus.Shared (xUnit)
@@ -272,6 +273,8 @@ Enforced via `.editorconfig`: .NET 10, C#, file-scoped namespaces, 4-space inden
 **Whole-number boxes take whole numbers only:** a `NumericUpDown` for a setting that holds a whole number sets `ParsingNumberStyle="Integer"`, so a fraction typed from a keyboard or pasted does not parse and the box returns to the saved number; with the default (`Any`) a typed `2.5` showed `3`, saved 2 or 2.5 depending on the property's type, and scheduled every 2 (issue #244). On the phone its `TextBox` also sets `TextInputOptions.ContentType="Pin"`, the digits-only keypad (`Number` adds minus, comma and period; docs/android.md, "Text input options"). Apply this to every number box a change adds or modifies.
 
 **Short lists use a plain `StackPanel` items panel:** A `ListBox` or `ItemsControl` that holds a few rows (the sources list) sets its `ItemsPanel` to `<ItemsPanelTemplate><StackPanel/></ItemsPanelTemplate>`. Avalonia's `VirtualizingStackPanel`, a `ListBox`'s default, holds its rows in the order it built them, and Avalonia's accessibility reads that order, so a screen reader hears the rows out of order after an add or after scrolling back up (Avalonia 12.2.2, issue #243). Keep virtualization only for a list too long to build whole, such as the Gallery and Favorites.
+
+**A button for something on or off is an `OnOffButton`:** A button whose icon or color shows a saved state (the heart, the ban) is an `OnOffButton` (`PaperNexus.Shared/Views/`) with `IsChecked` bound one way to that state and a tooltip whose words never change ("Favorite", "Ban from rotation"), so a screen reader says the state on both devices (issue #272). It looks like any other `Button`, and a press only runs the command, so after a change that failed it still shows and says what is saved. See docs/ui-style-guide.md, "On/off button".
 
 **Number boxes use `NonEmptyNumericUpDown`:** Every number a person types is a `NonEmptyNumericUpDown` bound to a plain number in the view model, never a `NumericUpDown` or a nullable number; an emptied box keeps the last saved number (docs/ui-style-guide.md, "Number box").
 

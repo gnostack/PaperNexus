@@ -226,6 +226,29 @@ by the button or Esc, leaves the cursor in the box. Esc skips a playing easter e
 </Button>
 ```
 
+### On/off button
+
+A button for something that is on or off (the heart, the ban) is an `OnOffButton`
+(`PaperNexus.Shared/Views/`, both apps), so a screen reader says whether it is on (issue #272):
+
+```xml
+<v:OnOffButton Classes="icon"
+               Command="{Binding ToggleBanCommand}"
+               IsChecked="{Binding IsBanned, Mode=OneWay}"
+               Padding="6" ToolTip.Tip="Ban from rotation">
+    <PathIcon Data="..." Foreground="{Binding IsBanned, Converter={StaticResource BanColorConverter}}"/>
+</v:OnOffButton>
+```
+
+- **Its words never change.** The state is said beside them ("Ban from rotation, toggle button,
+  pressed"), so words that changed with it would contradict it.
+- **`IsChecked` is what is saved, bound one way.** A press only runs the command; the button never
+  turns itself over, so after a change that failed it still shows and says what is saved.
+- **It is styled as a `Button`:** it takes `Button`'s theme and every `Button` style, and looks the
+  same on and off. The icon shows the state to the eye.
+
+A button that only acts, such as "Remove from favorites" on a Favorites card, stays a `Button`.
+
 ### Footer buttons
 
 ```xml
@@ -284,6 +307,7 @@ number box's inner text box and arrows are named. The rest is set where the cont
 | Control | Name |
 |---|---|
 | Button showing only an icon | `Classes="icon"`; the tooltip is the name, and a changed tooltip changes it |
+| On/off button (`OnOffButton`) | As a button showing only an icon, with a tooltip whose words never change; its state is said beside them |
 | Button showing text | Nothing to set, and no `icon` class: its text is its name |
 | Field with a label above it | `AutomationProperties.LabeledBy="{Binding #FolderLabel}"`, the label's `x:Name` |
 | Field with no label of its own | `AutomationProperties.Name="Interval unit"` |
