@@ -10,7 +10,6 @@ public partial class GalleryItem : ObservableObject
     private Bitmap? _thumbnail;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(FavoriteToolTip))]
     private bool _isFavorite;
 
     [ObservableProperty]
@@ -30,9 +29,6 @@ public partial class GalleryItem : ObservableObject
     public bool CanAct => !IsBusy;
 
     public bool CanSetAsCurrent => AllowsSetAsCurrent && !IsBusy;
-
-    // What the heart does when tapped, as its label says it.
-    public string FavoriteToolTip => IsFavorite ? "Remove from favorites" : "Add to favorites";
 
     public string FilePath { get; }
     public string DisplayName { get; }

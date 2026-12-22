@@ -113,7 +113,6 @@ public class PictureListViewModelTests : IDisposable
 
         await card.ToggleFavoriteCommand.ExecuteAsync(null);
         Assert.True(card.IsFavorite);
-        Assert.Equal("Remove from favorites", card.FavoriteToolTip);
         Assert.Equal("Added to favorites.", gallery.Status.Message);
         Assert.True(gallery.Status.IsSuccess);
         Assert.Equal([EarlierFavorite, a], (await _store.LoadAsync()).FavoriteWallpapers);

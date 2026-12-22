@@ -296,7 +296,6 @@ public class CurrentWallpaperViewModelTests : IDisposable
 
         await viewModel.ToggleFavoriteCommand.ExecuteAsync(null);
         Assert.True(viewModel.IsFavorite);
-        Assert.Equal("Remove from favorites", viewModel.FavoriteToolTip);
         Assert.Equal("Added to favorites.", viewModel.Status.Message);
         Assert.True(viewModel.Status.IsSuccess);
         Assert.Contains(current, (await _store.LoadAsync()).FavoriteWallpapers);
