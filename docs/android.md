@@ -218,14 +218,15 @@ and Download now): the shared `SearchBox`, at the phone's sizes from `Views/Sear
   line and the "no matches" sentence above the keyboard. The clear button puts the cursor back in
   the box, which opens the keyboard.
 - **A tap never scrolls the list.** Avalonia's `ScrollViewer` brings whatever gets the focus into
-  view, so tapping a button cut off by the bottom of the list moved the list by 87 pixels (measured
-  on `main` too). `KeyboardLift` with `tapsScrollTheList: false` turns that off for taps on these
-  three lists; a focus moved by a hardware keyboard still scrolls.
+  view, so tapping a button cut off by the bottom of the list moved the list by 72 to 87 pixels
+  (measured, on `main` too). `KeyboardLift` with `tapsScrollTheList: false` turns that off for
+  taps on these three lists; a focus moved by a hardware keyboard still scrolls.
 
 Measured (Release, Android 16 at font scales 1.0 and 2.0, Android 12 at 1.0 and 1.3, 30 pictures and
 four sources with two of one name): a heart, ban, set as current and delete on a found card, and a
-switch, edit and delete on a found source, each changed only that one; 7 pictures downloaded during
-a search for "lake" showed the one that matched, and all 7 after clearing.
+switch, edit and delete on a found source, each changed only that one; when 7 pictures were
+downloaded during a search for "lake", the one that matched showed, and after clearing the new ones
+were at the top of the list.
 
 ## Sources
 
