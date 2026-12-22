@@ -290,6 +290,16 @@ and the cron slideshow settings shown: 476 of the Gallery tab's nodes were layou
 `docs/ui-style-guide.md` gives it, and only layout panels, scroll panes, scroll bars, closed popups
 and empty text lines have no name. Startup time and Gallery scrolling were the same as `main`.
 
+An on/off button (`OnOffButton`: the heart and the ban) is a "toggle button" node whose "checked"
+state is what is saved, and each change of it is sent as `object:state-changed:checked`, which Orca
+says as "pressed" or "not pressed". Avalonia 12.2.2 sends nothing when a button's words change (only
+a `TextBlock` and a `ComboBox` report a changed name), so a state told by changing words is not
+announced. Measured on scratch builds of `main` and the change (issue #272): the Current and Gallery
+hearts were "Toggle favorite" and the ban "Ban/unban from rotation", on or off; now they are
+"Favorite" and "Ban from rotation" with their state, pressing either
+heart of one picture changes both, and with the settings folder made read-only a press shows the error and the state stays. The
+buttons' pixels are unchanged.
+
 To show the slideshow settings without changing the real wallpaper, seed the throwaway
 `settings.json` with a yearly schedule and an empty download folder, and put a stand-in `gsettings`
 that only writes a log first on the copy's `PATH`.

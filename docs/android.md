@@ -184,6 +184,16 @@ Measured on the Android 16 emulator (issue #203, step 4):
   that is wide enough; PNG has no scaled decode in Skia's codec and decodes whole); on its own
   that lowered the Debug peak from 523 to 486 MB.
 
+**Screen reader state (issue #272).** The heart (here and on the Current tab) and the ban are
+`OnOffButton`s: Android is told a toggle button, "Favorite" or "Ban from rotation", that is checked
+while the picture is a favorite or banned. `uiautomator dump` shows it as
+`android.widget.ToggleButton` with `checkable` and `checked`. Before, the ban said "Ban/unban from
+rotation" either way and the heart changed its words. Android gets the
+tooltip as the button's description (`content-desc`), beside the state, so its words must not change
+with it. Avalonia 12.2.2 sends Android no event for a toggle's changed state
+(`AvaloniaAccessHelper`); the next `uiautomator dump` after a press has it. TalkBack is not on the
+emulator's image, so what it says was not checked.
+
 **Screen reader order (issue #259).** Both lists' items panel is
 `ScreenOrderVirtualizingStackPanel` (`PaperNexus.Shared/Views/`), which the desktop's lists use
 too. Avalonia's `VirtualizingStackPanel` adds each card it builds at the end of its children, and
@@ -1175,7 +1185,7 @@ the picture library (`WallpaperLibraryTests`), the searchable lists and the sear
 (`PictureListViewModelTests`), the source rules (`WallpaperSourcesTests`), the add or edit form
 (`SourceFormViewModelTests`), the Sources tab (`SourcesViewModelTests`), Download now's
 sentences (`DownloadOutcomeTests`), the Settings tab (`SettingsViewModelTests`, with the
-shared groups' own tests), the number boxes (`NonEmptyNumericUpDownTests`), the backdrop tap and the egg overlay's click, in a headless window (`BackdropTapTests`), the Konami strokes (`KonamiGesturesTests`), and the long-press menu's
+shared groups' own tests), the number boxes (`NonEmptyNumericUpDownTests`), the heart and ban buttons (`OnOffButtonTests`), the backdrop tap and the egg overlay's click, in a headless window (`BackdropTapTests`), the Konami strokes (`KonamiGesturesTests`), and the long-press menu's
 change and its pop-up sentences (`BackgroundWorkTests`, `SwitchWallpaperDeviceTests`).
 The Android classes only pass Android's numbers and calls through; they are verified on the
 emulator.
