@@ -50,8 +50,9 @@ Order: **label → control → description**. Description always goes *beneath* 
 
 ```xml
 <StackPanel Spacing="4">
-    <TextBlock Text="Label" FontSize="12" Opacity="0.6"/>
-    <!-- control (TextBox, NumericUpDown, etc.) -->
+    <TextBlock x:Name="MyLabel" Text="Label" FontSize="12" Opacity="0.6"/>
+    <!-- control (TextBox, NumericUpDown, etc.), named by its label:
+         AutomationProperties.LabeledBy="{Binding #MyLabel}" -->
     <TextBlock Text="Description of what this does."
                FontSize="11" Opacity="0.5" TextWrapping="Wrap"/>
 </StackPanel>
@@ -70,8 +71,9 @@ public record MyOption(string Label, string Description, MyEnum Value)
 
 ```xml
 <StackPanel Spacing="4">
-    <TextBlock Text="Label" FontSize="12" Opacity="0.6"/>
+    <TextBlock x:Name="MyLabel" Text="Label" FontSize="12" Opacity="0.6"/>
     <v:NonScrollableComboBox ItemsSource="{x:Static vm:ViewModel.MyOptions}"
+                             AutomationProperties.LabeledBy="{Binding #MyLabel}"
                              SelectedItem="{Binding SelectedOption}"
                              HorizontalAlignment="Stretch"/>
     <TextBlock Text="{Binding SelectedOption.Description}"
@@ -117,7 +119,7 @@ Every number a person types is a `NonEmptyNumericUpDown` (`PaperNexus.Shared/Vie
 ```xml
 <v:NonEmptyNumericUpDown Value="{Binding Download.RetentionDays}"
                          Minimum="1" Maximum="3650" Increment="30"
-                         FormatString="0"/>
+                         FormatString="0" ParsingNumberStyle="Integer"/>
 ```
 
 ### Label + Toggle (right-aligned checkbox)
@@ -176,7 +178,7 @@ Use `IsEnabled` only when the control should remain visible but inactive (e.g. a
 ### Toolbar buttons (tab toolbars)
 
 ```xml
-<Button Command="{Binding ...}" ToolTip.Tip="..." Padding="8,4">
+<Button Classes="icon" Command="{Binding ...}" ToolTip.Tip="..." Padding="8,4">
     <PathIcon Data="..." Width="12" Height="12"/>
 </Button>
 ```
@@ -184,7 +186,7 @@ Use `IsEnabled` only when the control should remain visible but inactive (e.g. a
 ### Row action buttons (inside list item DataTemplates)
 
 ```xml
-<Button Click="Handler" ToolTip.Tip="..." Padding="4,2" VerticalAlignment="Center">
+<Button Classes="icon" Click="Handler" ToolTip.Tip="..." Padding="4,2" VerticalAlignment="Center">
     <PathIcon Data="..." Width="10" Height="10"/>
 </Button>
 ```
@@ -192,7 +194,7 @@ Use `IsEnabled` only when the control should remain visible but inactive (e.g. a
 ### Gallery card buttons
 
 ```xml
-<Button Command="{Binding ...}" Padding="2" ToolTip.Tip="..." HorizontalContentAlignment="Center">
+<Button Classes="icon" Command="{Binding ...}" Padding="2" ToolTip.Tip="..." HorizontalContentAlignment="Center">
     <PathIcon Data="..." Width="10" Height="10"/>
 </Button>
 ```
@@ -200,12 +202,14 @@ Use `IsEnabled` only when the control should remain visible but inactive (e.g. a
 ### Footer buttons
 
 ```xml
-<Button Command="{Binding ...}" ToolTip.Tip="..." Padding="5,2" Opacity="0.6">
+<Button Classes="icon" Command="{Binding ...}" ToolTip.Tip="..." Padding="5,2" Opacity="0.6">
     <PathIcon Data="..." Width="14" Height="14"/>
 </Button>
 ```
 
-**Every `Button` must have `ToolTip.Tip`.** Tray `NativeMenuItem`s are exempt.
+**Every `Button` must have `ToolTip.Tip`.** Tray `NativeMenuItem`s are exempt. A button that shows
+only an icon also has `Classes="icon"`, which makes its tooltip its spoken name ("Accessible names"
+below).
 
 ---
 
@@ -240,6 +244,32 @@ title or "TabItem". `MainWindow` gives its tabs a `HeaderTemplate` that shows th
 It also overrides `TabItemIconVisualMargin` (`0,0,-3,0`) so the icon sits where it did and the gap
 to the name stays 5 pixels: Fluent puts 8 pixels between icon and header and pulls the icon 2
 pixels out on each side.
+
+---
+
+## Accessible names
+
+Every control a person can reach in a desktop window has a name, taken from the words on screen
+(issue #267). `Views/AccessibleNames.axaml` holds the rules for every window: a control with no name
+is silent instead of being announced by its class name, `Button.icon` is named by its tooltip, and a
+number box's inner text box and arrows are named. The rest is set where the control is written:
+
+| Control | Name |
+|---|---|
+| Button showing only an icon | `Classes="icon"`; the tooltip is the name, and a changed tooltip changes it |
+| Button showing text | Nothing to set, and no `icon` class: its text is its name |
+| Field with a label above it | `AutomationProperties.LabeledBy="{Binding #FolderLabel}"`, the label's `x:Name` |
+| Field with no label of its own | `AutomationProperties.Name="Interval unit"` |
+| Tab list | `AutomationProperties.Name="Wallpapers"` |
+| List on a tab | `AutomationProperties.Name`, the tab's name |
+| `ListBox` row | A `ListBoxItem` style setting `AutomationProperties.Name` to the row's title; without it the row is announced as its view model's type name |
+| Check box with no text | `AutomationProperties.Name`, the title of the row it is in |
+| Picture | `AutomationProperties.Name`, the picture's title |
+
+```xml
+<TextBlock x:Name="FolderLabel" Text="Folder" FontSize="12" Opacity="0.6"/>
+<TextBox Text="{Binding Folder}" AutomationProperties.LabeledBy="{Binding #FolderLabel}"/>
+```
 
 ---
 
