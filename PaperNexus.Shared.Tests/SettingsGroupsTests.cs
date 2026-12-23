@@ -579,13 +579,13 @@ public class SettingsGroupsTests : IDisposable
         var report = Assert.Single(reports);
         Assert.Equal("Could not finish the factory reset. Close PaperNexus and open it again.", report.Text);
         Assert.Contains("disk gone", Assert.Single(logger.Entries));
-        Assert.Equal(5000, report.DurationMs);
+        Assert.Equal(StatusTone.Error, report.Tone);
     }
 
     // --- A save that fails ---
 
     [Fact]
-    public async Task Save_AFailureShowsItsSentenceUntilTheNextLineAndLogsTheDetail()
+    public async Task Save_AFailureShowsItsSentenceAndLogsTheDetail()
     {
         var logger = new RecordingLogger<DownloadSettingsViewModel>();
         var group = new DownloadSettingsViewModel(new ReadOnlyStore(), logger);
@@ -597,7 +597,6 @@ public class SettingsGroupsTests : IDisposable
         var report = Assert.Single(reports);
         Assert.Equal("Could not save your settings. Check your free space and try again.", report.Text);
         Assert.Equal(StatusTone.Error, report.Tone);
-        Assert.True(report.Holds);
         Assert.Contains("UnauthorizedAccess_IODenied_Path", Assert.Single(logger.Entries));
     }
 

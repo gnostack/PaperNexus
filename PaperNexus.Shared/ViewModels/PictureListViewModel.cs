@@ -140,7 +140,7 @@ public abstract partial class PictureListViewModel : ObservableObject, IScrollPl
     }
 
     // Shows a line for three seconds, replacing any earlier one; hold keeps it until the next.
-    protected void ShowStatus(string message, StatusTone tone, bool hold = false) => Status.Show(message, tone, hold);
+    protected void ShowStatus(string message, StatusTone tone, bool hold = false) => Status.Show(message, tone, ActionStart.Now(), hold);
 
     // Finds the card for a path, shown or hidden by the search, or null.
     protected GalleryItem? FindItem(string? path)

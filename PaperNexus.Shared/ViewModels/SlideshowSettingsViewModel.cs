@@ -139,7 +139,7 @@ public sealed partial class SlideshowSettingsViewModel : SettingsGroupViewModel
         if (allowed)
             ExactTiming = true;
         else
-            Report(ExactTimingNeedsPermissionSentence, StatusTone.Error);
+            ReportFailure(ExactTimingNeedsPermissionSentence);
     }
 
     partial void OnExactTimingChanged(bool value) => SaveSoon();
@@ -273,9 +273,8 @@ public sealed partial class SlideshowSettingsViewModel : SettingsGroupViewModel
         FavoritePriorityEnabled = slideshow.FavoritePriorityEnabled;
         FavoritePriorityWeight = slideshow.FavoritePriorityWeight > 0 ? slideshow.FavoritePriorityWeight : DefaultFavoriteWeight;
 
-        // Held until the next line: the stored schedule stays too fast until it is changed
         if (Enabled && SlideshowSchedule.IsFasterThan(EffectiveCron(), _shortestGap))
-            Report(TooFastSentence, StatusTone.Error, holds: true);
+            ReportFailure(TooFastSentence);
 
         ReadExactTiming(slideshow.ExactTiming);
     }
@@ -290,7 +289,7 @@ public sealed partial class SlideshowSettingsViewModel : SettingsGroupViewModel
         if (stored && !allowed)
         {
             ExactTiming = false;
-            Report(ExactTimingNeedsPermissionSentence, StatusTone.Error, holds: true);
+            ReportFailure(ExactTimingNeedsPermissionSentence);
             _ = SaveExactTimingOffAsync();
             return;
         }
@@ -306,7 +305,7 @@ public sealed partial class SlideshowSettingsViewModel : SettingsGroupViewModel
         catch (Exception ex)
         {
             Logger.LogError(ex, "Saving Exact timing as off failed.");
-            Report(FailureSentences.SettingsNotSaved, StatusTone.Error, holds: true);
+            ReportFailure(FailureSentences.SettingsNotSaved);
         }
     }
 

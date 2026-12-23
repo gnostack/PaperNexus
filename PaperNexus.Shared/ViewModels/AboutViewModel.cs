@@ -34,7 +34,7 @@ public sealed partial class AboutViewModel
         _clock = clock.ThrowIfNull();
     }
 
-    // A link that could not be opened, for the screen's status line.
+    // Whether a link opened, for the screen's status line: only a failure has words.
     public event Action<SettingsStatus>? StatusReported;
 
     // The version label, e.g. "v12".
@@ -86,9 +86,11 @@ public sealed partial class AboutViewModel
     // status line rather than thrown from the button.
     private void OpenInBrowser(string url)
     {
+        var started = ActionStart.Now();
         try
         {
             _shellOpener.Open(url);
+            StatusReported?.Invoke(SettingsStatus.Worked(started));
         }
         catch (Exception ex)
         {
@@ -96,8 +98,7 @@ public sealed partial class AboutViewModel
             var query = new Uri(url).Query;
             var error = query.Length == 0 ? ex.ToString() : ex.ToString().Replace(query, string.Empty);
             _logger.LogError("Opening the browser failed: {Error}", error);
-            var status = new SettingsStatus(FailureSentences.BrowserNotOpened, StatusTone.Error);
-            StatusReported?.Invoke(status);
+            StatusReported?.Invoke(SettingsStatus.Failure(FailureSentences.BrowserNotOpened));
         }
     }
 }

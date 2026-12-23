@@ -164,6 +164,8 @@ public partial class WallpaperConfigViewModel : ObservableObject
     // for success, a cross for an error, nothing for a neutral line.
     private void OnGroupStatusReported(SettingsStatus status)
     {
+        if (status.Text is null)
+            return;
         var mark = status.Tone switch
         {
             StatusTone.Success => "✓ ",
@@ -171,7 +173,7 @@ public partial class WallpaperConfigViewModel : ObservableObject
             _ => string.Empty,
         };
         var message = mark + status.Text;
-        if (status.Holds)
+        if (status.Tone == StatusTone.Error)
         {
             StatusMessage = message;
             return;

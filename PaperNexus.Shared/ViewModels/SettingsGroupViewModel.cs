@@ -31,6 +31,9 @@ public abstract class SettingsGroupViewModel : ObservableObject
     // the refusal instead of "Settings saved.".
     private bool _refusedPart;
 
+    // When the newest change waiting to be saved was made.
+    private ActionStart? _changed;
+
     protected SettingsGroupViewModel(ISettingsStore settingsStore, ILogger logger)
     {
         Store = settingsStore.ThrowIfNull();
@@ -80,11 +83,14 @@ public abstract class SettingsGroupViewModel : ObservableObject
     // ReportRefusal.
     protected abstract Action<WallpaperNexusSettings>? CaptureChange();
 
-    // Saves the group half a second after the last change. Ignored while loading.
-    protected void SaveSoon()
+    // Saves the group half a second after the last change. Ignored while loading. A change that
+    // also does something at once (Run on startup) passes when it started, so its save does not
+    // take that something's failure off the line.
+    protected void SaveSoon(ActionStart? started = null)
     {
         if (_isLoading)
             return;
+        _changed = started ?? ActionStart.Now();
         _ = SaveAfterDelayAsync();
     }
 
@@ -128,6 +134,8 @@ public abstract class SettingsGroupViewModel : ObservableObject
     // Writes the group's settings now and reports the result.
     public async Task SaveNowAsync()
     {
+        var started = _changed ?? ActionStart.Now();
+        _changed = null;
         try
         {
             _refusedPart = false;
@@ -137,12 +145,12 @@ public abstract class SettingsGroupViewModel : ObservableObject
                 return;
             await Store.UpdateAsync(change);
             if (!refused)
-                Report(SavedText, StatusTone.Success);
+                Report(SavedText, StatusTone.Success, started);
         }
         catch (Exception ex)
         {
             Logger.LogError(ex, "Saving the settings failed.");
-            Report(FailureSentences.SettingsNotSaved, StatusTone.Error, holds: true);
+            ReportFailure(FailureSentences.SettingsNotSaved);
         }
     }
 
@@ -173,12 +181,18 @@ public abstract class SettingsGroupViewModel : ObservableObject
     protected void ReportRefusal(string text)
     {
         _refusedPart = true;
-        Report(text, StatusTone.Error);
+        ReportFailure(text);
     }
 
-    protected void Report(string text, StatusTone tone, int durationMs = StatusLine.DurationMs, bool holds = false)
+    // What did not work; it stays on the line until the person acts (StatusLine).
+    protected void ReportFailure(string text) => StatusReported?.Invoke(SettingsStatus.Failure(text));
+
+    // An action that worked and shows its result elsewhere, so it has no line of its own.
+    protected void ReportWorked(ActionStart started) => StatusReported?.Invoke(SettingsStatus.Worked(started));
+
+    protected void Report(string text, StatusTone tone, ActionStart started, int durationMs = StatusLine.DurationMs)
     {
-        var status = new SettingsStatus(text, tone, durationMs, holds);
+        var status = new SettingsStatus(text, tone, started, durationMs);
         StatusReported?.Invoke(status);
     }
 }

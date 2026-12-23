@@ -102,7 +102,7 @@ public sealed partial class SourcesViewModel : ObservableObject, IScrollPlace, I
             if (failure is not null)
             {
                 _failureLine = ScheduledDownloadFailedText(failure);
-                Status.Show(_failureLine, StatusTone.Error, hold: true);
+                Status.Show(_failureLine, StatusTone.Error, ActionStart.Now(), hold: true);
             }
             else if (_failureLine is not null && Status.Message == _failureLine)
             {
@@ -165,12 +165,12 @@ public sealed partial class SourcesViewModel : ObservableObject, IScrollPlace, I
     [RelayCommand]
     private async Task DownloadNow()
     {
-        Status.Show(DownloadSentence.RunningText, StatusTone.Neutral, hold: true);
+        Status.Show(DownloadSentence.RunningText, StatusTone.Neutral, ActionStart.Now(), hold: true);
         try
         {
             var outcome = await Task.Run(_downloadWallpapers.DownloadAllAsync);
             var (text, tone) = DownloadSentence.For(outcome);
-            Status.Show(text, tone);
+            Status.Show(text, tone, ActionStart.Now());
             // A Download now that worked supersedes a failed scheduled run
             if (_scheduledFailures is not null)
                 await _scheduledFailures.RecordDownloadNowAsync(outcome);
@@ -178,7 +178,7 @@ public sealed partial class SourcesViewModel : ObservableObject, IScrollPlace, I
         catch (Exception ex)
         {
             _logger.LogError(ex, "Download now failed.");
-            Status.Show(FailureSentences.DownloadNotFinished, StatusTone.Error);
+            Status.Show(FailureSentences.DownloadNotFinished, StatusTone.Error, ActionStart.Now());
         }
     }
 
@@ -210,7 +210,7 @@ public sealed partial class SourcesViewModel : ObservableObject, IScrollPlace, I
         if (saved && form is { IsEditing: false })
             Search.ClearSearch();
         if (saved)
-            Status.Show(SavedText, StatusTone.Success);
+            Status.Show(SavedText, StatusTone.Success, ActionStart.Now());
     }
 
     // Deletes without asking, as the desktop does. The rows are listed again rather than this one
@@ -222,12 +222,12 @@ public sealed partial class SourcesViewModel : ObservableObject, IScrollPlace, I
         {
             await _sources.DeleteAsync(item.Key);
             await LoadAsync();
-            Status.Show(SavedText, StatusTone.Success);
+            Status.Show(SavedText, StatusTone.Success, ActionStart.Now());
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Deleting the source {Name} failed.", item.Name);
-            Status.Show(FailureSentences.SourceNotDeleted, StatusTone.Error);
+            Status.Show(FailureSentences.SourceNotDeleted, StatusTone.Error, ActionStart.Now());
         }
     }
 
@@ -238,13 +238,13 @@ public sealed partial class SourcesViewModel : ObservableObject, IScrollPlace, I
         {
             await _sources.SetEnabledAsync(item.Key, isEnabled);
             item.Apply(item.Fields with { IsEnabled = isEnabled });
-            Status.Show(SavedText, StatusTone.Success);
+            Status.Show(SavedText, StatusTone.Success, ActionStart.Now());
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Turning the source {Name} on or off failed.", item.Name);
             item.Apply(item.Fields);
-            Status.Show(FailureSentences.SourceNotSwitched(isEnabled), StatusTone.Error);
+            Status.Show(FailureSentences.SourceNotSwitched(isEnabled), StatusTone.Error, ActionStart.Now());
         }
     }
 

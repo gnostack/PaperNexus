@@ -151,8 +151,10 @@ public partial class CurrentWallpaperViewModel : ObservableObject, IDisposable
     // Delete acts on the current wallpaper, and waits while a switch or download runs.
     public bool CanDelete => CanFavorite && !IsWorking;
 
-    // The short line under the buttons that confirms a heart or a delete, for three seconds.
-    public StatusLine Status { get; } = new();
+    // The short line under the buttons that confirms a heart or a delete, for three seconds. Its
+    // failures go after three seconds too, until it is decided whether this tab keeps two lines
+    // (issue #278).
+    public StatusLine Status { get; } = new(failuresStay: false);
 
     public bool IsWorking
     {
@@ -403,7 +405,7 @@ public partial class CurrentWallpaperViewModel : ObservableObject, IDisposable
     }
 
     // Shows a line for three seconds, replacing any earlier one.
-    private void ShowStatus(string message, StatusTone tone) => Status.Show(message, tone);
+    private void ShowStatus(string message, StatusTone tone) => Status.Show(message, tone, ActionStart.Now());
 
     // A wallpaper set anywhere in the app (another copy of this tab, after Android recreated
     // the screen) is shown here too. Raised on a background thread.
