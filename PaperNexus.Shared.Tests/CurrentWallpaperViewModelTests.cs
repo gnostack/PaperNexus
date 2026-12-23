@@ -62,6 +62,51 @@ public class CurrentWallpaperViewModelTests : IDisposable
         Assert.True(viewModel.Status.CanClose);
     }
 
+    // The phone shows the new wallpaper; only the save failed (issue #280). The next change that
+    // works takes the line away.
+    [Fact]
+    public async Task ABackgroundChangeThatWasNotSaved_SaysTheWallpaperChanged_UntilAChangeWorks()
+    {
+        var path = AddPicture("a.png");
+        await _store.UpdateAsync(s => s.CurrentWallpaperPath = path);
+        var failures = new FakeScheduledFailures { SlideshowFailed = true, SlideshowChangedNotSaved = true };
+        using var viewModel = CreateViewModel(failures);
+
+        await viewModel.EnsureLoadedAsync();
+
+        Assert.Equal("Wallpaper changed, but your settings could not be saved. Check your free space and try again.", viewModel.Status.Message);
+        Assert.True(viewModel.Status.CanClose);
+
+        failures.SlideshowFailed = false;
+        failures.RaiseChanged();
+
+        await WaitUntilAsync(() => viewModel.Status.Message is null);
+    }
+
+    // Next can fail in the same words. That line is the person's, so neither a scheduled download's
+    // news nor a background change that works takes it away.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task APersonsOwnUnsavedChange_Stays_WhenTheSlideshowHasNoFailure(bool slideshowFailedFirst)
+    {
+        var path = AddPicture("a.png");
+        AddPicture("b.png");
+        await TestHelpers.WriteSettingsAsync(_store, _wallpaperDir, currentWallpaperPath: path);
+        var failures = new FakeScheduledFailures { SlideshowFailed = slideshowFailedFirst, SlideshowChangedNotSaved = true };
+        using var viewModel = CreateViewModel(failures);
+        await viewModel.EnsureLoadedAsync();
+        _switcher.NotSaved = true;
+        await viewModel.NextCommand.ExecuteAsync(null);
+        Assert.Equal(FailureSentences.WallpaperChangedNotSaved, viewModel.Status.Message);
+
+        failures.SlideshowFailed = false;
+        failures.RaiseChanged();
+        await Task.Delay(100);
+
+        Assert.Equal(FailureSentences.WallpaperChangedNotSaved, viewModel.Status.Message);
+    }
+
     [Fact]
     public async Task NoFailedBackgroundChange_ShowsNoLine()
     {
@@ -575,6 +620,8 @@ public class CurrentWallpaperViewModelTests : IDisposable
 
         public TaskCompletionSource? Gate { get; set; }
         public bool Refuses { get; set; }
+        // The device takes the wallpaper but the settings cannot be saved
+        public bool NotSaved { get; set; }
         public int Switches { get; private set; }
         public int NextSwitches { get; private set; }
 
@@ -603,6 +650,8 @@ public class CurrentWallpaperViewModelTests : IDisposable
             var settings = await _store.LoadAsync();
             var index = pictures.IndexOf(settings.CurrentWallpaperPath);
             var next = pictures[(index + 1) % pictures.Count];
+            if (NotSaved)
+                throw new WallpaperNotSavedException(new IOException("The disk is full."));
             if (Refuses)
                 throw new WallpaperRefusedException(next);
             await _store.UpdateAsync(latest => latest.CurrentWallpaperPath = next);
