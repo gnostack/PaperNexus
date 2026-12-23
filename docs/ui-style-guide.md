@@ -325,6 +325,36 @@ number box's inner text box and arrows are named. The rest is set where the cont
 
 ---
 
+## Failure sentences
+
+An exception's own message never reaches a screen (issue #276). It is written for developers, it
+can name a file path, and the phone's Release build has only the messages' names
+(`UnauthorizedAccess_IODenied_Path`; `docs/android.md`, "Failure messages"). When an action fails,
+log the exception and show a sentence from `FailureSentences`
+(`PaperNexus.Shared/ViewModels/FailureSentences.cs`), the one home of these words for both apps:
+
+```csharp
+catch (Exception ex)
+{
+    _logger.LogError(ex, "Deleting the source {Name} failed.", item.Name);
+    Status.Show(FailureSentences.SourceNotDeleted, StatusTone.Error);
+}
+```
+
+- **Say what did not happen, then what to do:** "Could not save the source. Check your free space and
+  try again." Use the words on the screen ("wallpaper", "source", "favorites").
+- **A save** ends with "Check your free space and try again." Anything else ends with "Try again."
+  or the one thing to check.
+- **True for every failure that can reach it.** An action that can half succeed says which half
+  happened: "Wallpaper changed, but your settings could not be saved. ..." Its service tells the
+  halves apart by exception type (`WallpaperNotSavedException`, `DeleteNotSavedException`,
+  `NextWallpaperNotSetException`).
+- **A refusal the app decides itself** ("URL is required.") is not an exception and keeps its words
+  where its rule is.
+- **The log entry** holds no secret and no web address's query.
+
+---
+
 ## Lists
 
 ```xml
