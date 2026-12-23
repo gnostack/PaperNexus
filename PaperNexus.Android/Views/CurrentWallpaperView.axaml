@@ -12,7 +12,7 @@
 
     <UserControl.Styles>
         <StyleInclude Source="/Views/PictureListStyles.axaml"/>
-        <StyleInclude Source="/Views/StatusLineStyles.axaml"/>
+        <StyleInclude Source="avares://PaperNexus.Shared/Views/StatusLineStyles.axaml"/>
         <!-- The delete icon keeps its color when disabled, so the whole button dims instead,
              as the desktop dims a disabled button. -->
         <Style Selector="Button.delete:disabled">
@@ -116,6 +116,7 @@
                        Classes="status"
                        Classes.success="{Binding Status.IsSuccess}"
                        Classes.error="{Binding Status.IsError}"
+                       FontSize="{DynamicResource LabelFontSize}"
                        TextAlignment="Center"
                        Margin="16,12,16,0"
                        IsVisible="{Binding Status.IsShown}"/>

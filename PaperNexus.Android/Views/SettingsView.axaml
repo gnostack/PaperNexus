@@ -12,6 +12,8 @@
              x:DataType="vm:SettingsViewModel">
 
     <UserControl.Styles>
+        <StyleInclude Source="/Views/StatusLineViewStyles.axaml"/>
+
         <!-- A group: the Sources rows' card colors, full width, 8 dp apart -->
         <Style Selector="Border.group">
             <Setter Property="Background" Value="#222222"/>

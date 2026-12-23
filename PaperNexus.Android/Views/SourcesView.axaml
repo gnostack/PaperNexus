@@ -12,6 +12,7 @@
 
     <UserControl.Styles>
         <StyleInclude Source="/Views/SearchBoxStyles.axaml"/>
+        <StyleInclude Source="/Views/StatusLineViewStyles.axaml"/>
 
         <!-- The two buttons above the list: half the width each, a 48 dp touch target, an icon
              beside the label. -->

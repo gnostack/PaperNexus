@@ -134,19 +134,24 @@ public class WallpaperConfigStatusTests : IDisposable
     public async Task AnUpdateAlreadyRunningIsNotStartedAgainByTheOtherCommand()
     {
         var vm = await OpenWindowAsync();
+        // The check itself starts on another thread
         var check = vm.CheckForUpdatesCommand.ExecuteAsync(null);
+        await WaitForStartedAsync(1);
         await vm.CheckForUpdatesForceCommand.ExecuteAsync(null);
         Assert.Equal(1, _updates.Started);
         _updates.Finish();
         await check;
 
         var forced = vm.CheckForUpdatesForceCommand.ExecuteAsync(null);
+        await WaitForStartedAsync(2);
         await vm.CheckForUpdatesCommand.ExecuteAsync(null);
         Assert.Equal(2, _updates.Started);
         _updates.Finish();
         await forced;
         vm.Cleanup();
     }
+
+    private Task WaitForStartedAsync(int count) => TestHelpers.WaitUntilAsync(() => Task.FromResult(_updates.Started >= count));
 
     // The first run waits for Finish; later ones finish at once.
     private sealed class GatedDownloads : IDownloadWallpapers

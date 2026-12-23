@@ -12,6 +12,7 @@
     <UserControl.Styles>
         <StyleInclude Source="/Views/PictureListStyles.axaml"/>
         <StyleInclude Source="/Views/SearchBoxStyles.axaml"/>
+        <StyleInclude Source="/Views/StatusLineViewStyles.axaml"/>
     </UserControl.Styles>
 
     <!-- The search box, then the list, with the confirmation line in its own row beneath it (above

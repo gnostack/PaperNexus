@@ -1,0 +1,52 @@
+<!-- A screen's status line (StatusLine, its DataContext) on both devices: the desktop's status bar,
+     and the strip under a phone tab's list. A failure stays, with a cross to close it (issue #278).
+     The desktop's sizes are the defaults; the phone's are in its StatusLineViewStyles.axaml.
+
+     The words stay in the tree while there is no line, at no height, because a screen reader is
+     told of words that change, not of words that appear. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PaperNexus.ViewModels"
+             xmlns:views="using:PaperNexus.Views"
+             x:Class="PaperNexus.Views.StatusLineView"
+             x:DataType="vm:StatusLine">
+
+    <UserControl.Styles>
+        <StyleInclude Source="/Views/StatusLineStyles.axaml"/>
+        <Style Selector="Grid#Line:not(.shown)">
+            <Setter Property="MaxHeight" Value="0"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Grid x:Name="Line"
+          Classes.shown="{Binding IsShown, FallbackValue=False}"
+          ColumnDefinitions="*,Auto"
+          ClipToBounds="True">
+        <views:StatusText x:Name="Words"
+                          Classes="status"
+                          Classes.success="{Binding IsSuccess, FallbackValue=False}"
+                          Classes.error="{Binding IsError, FallbackValue=False}"
+                          MaxLines="{Binding $parent[views:StatusLineView].MaxLines}"
+                          TextTrimming="CharacterEllipsis"
+                          Margin="{Binding $parent[views:StatusLineView].TextMargin}"
+                          VerticalAlignment="Center"/>
+        <!-- The cross of the search box -->
+        <Button x:Name="CloseButton"
+                Grid.Column="1"
+                Classes="icon"
+                Click="OnCloseClick"
+                IsVisible="{Binding CanClose, FallbackValue=False}"
+                ToolTip.Tip="Close message"
+                Width="{Binding $parent[views:StatusLineView].ButtonSize}"
+                Height="{Binding $parent[views:StatusLineView].ButtonSize}"
+                Padding="0"
+                Background="Transparent"
+                VerticalAlignment="Center"
+                HorizontalContentAlignment="Center"
+                VerticalContentAlignment="Center">
+            <PathIcon Data="M19 6.41L17.59 5L12 10.59L6.41 5L5 6.41L10.59 12L5 17.59L6.41 19L12 13.41L17.59 19L19 17.59L13.41 12Z"
+                      Width="{Binding $parent[views:StatusLineView].IconSize}"
+                      Height="{Binding $parent[views:StatusLineView].IconSize}"/>
+        </Button>
+    </Grid>
+</UserControl>

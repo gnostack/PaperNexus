@@ -27,15 +27,6 @@
         <Style Selector="Button:disabled">
             <Setter Property="Opacity" Value="0.35"/>
         </Style>
-        <Style Selector="TextBlock.status">
-            <Setter Property="Foreground" Value="White"/>
-        </Style>
-        <Style Selector="TextBlock.status.success">
-            <Setter Property="Foreground" Value="#4ADE80"/>
-        </Style>
-        <Style Selector="TextBlock.status.error">
-            <Setter Property="Foreground" Value="#F87171"/>
-        </Style>
         <!-- What a list says when nothing matches its search, where its rows would be -->
         <Style Selector="TextBlock.noMatches">
             <Setter Property="FontSize" Value="12"/>
@@ -722,7 +713,16 @@
         <!-- Footer -->
         <StackPanel Grid.Row="1" Spacing="8" Margin="0,14,0,0">
             <Grid ColumnDefinitions="*,Auto,6,Auto,4,Auto,4,Auto,6,Auto,6,Auto">
-                <TextBlock Grid.Column="0" Text="{Binding Status.MarkedMessage}" Classes="status" Classes.success="{Binding Status.IsSuccess}" Classes.error="{Binding Status.IsError}" TextWrapping="Wrap" FontSize="12" VerticalAlignment="Bottom"/>
+                <!-- What each action came to. The buttons set the row's height: the negative margins
+                     let the line's cross (24) and its second row of words reach into the gap above
+                     the footer, so nothing moves when a line comes or goes (issue #278). -->
+                <v:StatusLineView Grid.Column="0"
+                                  DataContext="{Binding Status}"
+                                  FontSize="12"
+                                  MinHeight="24"
+                                  Margin="0,-12,0,-2"
+                                  HorizontalAlignment="Left"
+                                  VerticalAlignment="Bottom"/>
                 <Button Grid.Column="1"
                         Click="FactoryReset_Click"
                         IsVisible="{Binding Debug.DebugMode}"
