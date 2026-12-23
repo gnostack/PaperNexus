@@ -160,11 +160,12 @@ internal static class TestHelpers
                 library,
                 wallpaperSources,
                 eggs,
-                new DownloadSettingsViewModel(store),
-                new SlideshowSettingsViewModel(store, TestSettingRules.Desktop),
-                new AnnotationSettingsViewModel(store, eggs),
-                new DebugSettingsViewModel(store, appInfo, new LogLevelSwitch(false), new RecordingFactoryReset()),
-                new AboutViewModel(appInfo, shellOpener, eggs),
+                new DownloadSettingsViewModel(store, NullLogger<DownloadSettingsViewModel>.Instance),
+                new SlideshowSettingsViewModel(store, TestSettingRules.Desktop, NullLogger<SlideshowSettingsViewModel>.Instance),
+                new AnnotationSettingsViewModel(store, eggs, NullLogger<AnnotationSettingsViewModel>.Instance),
+                new DebugSettingsViewModel(store, appInfo, new LogLevelSwitch(false), new RecordingFactoryReset(), NullLogger<DebugSettingsViewModel>.Instance),
+                new AboutViewModel(appInfo, shellOpener, eggs, NullLogger<AboutViewModel>.Instance),
+                NullLogger<WallpaperConfigViewModel>.Instance,
                 downloadWallpapers: downloader));
         return viewModel;
     }

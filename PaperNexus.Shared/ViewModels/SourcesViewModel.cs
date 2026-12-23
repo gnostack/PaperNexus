@@ -159,7 +159,7 @@ public sealed partial class SourcesViewModel : ObservableObject, IScrollPlace, I
 
     // Opens an empty form, as the desktop's Add button does.
     [RelayCommand]
-    private void Add() => OpenForm(new SourceFormViewModel(_sources));
+    private void Add() => OpenForm(new SourceFormViewModel(_sources, _logger));
 
     // Downloads from every enabled source now and says what happened. Dimmed while it runs.
     [RelayCommand]
@@ -178,7 +178,7 @@ public sealed partial class SourcesViewModel : ObservableObject, IScrollPlace, I
         catch (Exception ex)
         {
             _logger.LogError(ex, "Download now failed.");
-            Status.Show(DownloadSentence.ErrorText(ex), StatusTone.Error);
+            Status.Show(FailureSentences.DownloadNotFinished, StatusTone.Error);
         }
     }
 
@@ -188,7 +188,7 @@ public sealed partial class SourcesViewModel : ObservableObject, IScrollPlace, I
         return item;
     }
 
-    private void EditSource(SourceItem item) => OpenForm(new SourceFormViewModel(_sources, item.Key, item.Fields));
+    private void EditSource(SourceItem item) => OpenForm(new SourceFormViewModel(_sources, _logger, item.Key, item.Fields));
 
     // One form at a time; a second tap while one is open does nothing.
     private void OpenForm(SourceFormViewModel form)
@@ -227,7 +227,7 @@ public sealed partial class SourcesViewModel : ObservableObject, IScrollPlace, I
         catch (Exception ex)
         {
             _logger.LogError(ex, "Deleting the source {Name} failed.", item.Name);
-            Status.Show($"Error saving settings: {ex.Message}", StatusTone.Error);
+            Status.Show(FailureSentences.SourceNotDeleted, StatusTone.Error);
         }
     }
 
@@ -244,7 +244,7 @@ public sealed partial class SourcesViewModel : ObservableObject, IScrollPlace, I
         {
             _logger.LogError(ex, "Turning the source {Name} on or off failed.", item.Name);
             item.Apply(item.Fields);
-            Status.Show($"Error saving settings: {ex.Message}", StatusTone.Error);
+            Status.Show(FailureSentences.SourceNotSwitched(isEnabled), StatusTone.Error);
         }
     }
 

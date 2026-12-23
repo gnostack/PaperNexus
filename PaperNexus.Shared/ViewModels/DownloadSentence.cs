@@ -1,7 +1,8 @@
 namespace PaperNexus.ViewModels;
 
 // What "Download now" says when it finishes, on either device, from what the download run
-// reports. The desktop puts its ✓ or ✗ in front; the phone shows the tone as the line's color.
+// reports. The desktop puts its ✓ or ✗ in front; the phone shows the tone as the line's color. A
+// run that stopped with an exception has no outcome: FailureSentences.DownloadNotFinished.
 public static class DownloadSentence
 {
     public const string RunningText = "Downloading wallpapers...";
@@ -23,7 +24,4 @@ public static class DownloadSentence
         var someFailed = $"Download failed for {outcome.SourcesFailed} of {outcome.SourcesTried} sources.";
         return (someFailed, StatusTone.Error);
     }
-
-    // The sentence when the run itself could not run (the settings could not be read).
-    public static string ErrorText(Exception ex) => $"Download failed: {ex.Message}";
 }

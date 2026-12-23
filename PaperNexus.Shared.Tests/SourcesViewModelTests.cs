@@ -225,7 +225,34 @@ public class SourcesViewModelTests : IDisposable
         await WaitUntil(() => vm.Status.IsShown);
 
         Assert.True(vm.Items[0].IsEnabled);
-        Assert.Equal("Error saving settings: The disk is full.", vm.Status.Message);
+        Assert.Equal("Could not turn the source off. Check your free space and try again.", vm.Status.Message);
+        Assert.True(vm.Status.IsError);
+    }
+
+    [Fact]
+    public async Task Switch_FailedSaveTurningOn_SaysOn()
+    {
+        var off = Source("One");
+        off.IsEnabled = false;
+        using var vm = Create(new FailingWrites(await SourcesAsync(off)));
+        await vm.LoadAsync();
+
+        vm.Items[0].IsEnabled = true;
+        await WaitUntil(() => vm.Status.IsShown);
+
+        Assert.Equal("Could not turn the source on. Check your free space and try again.", vm.Status.Message);
+    }
+
+    [Fact]
+    public async Task Delete_FailedSave_KeepsTheRowAndSaysSo()
+    {
+        using var vm = Create(new FailingWrites(await SourcesAsync(Source("One"))));
+        await vm.LoadAsync();
+
+        await vm.Items[0].DeleteCommand.ExecuteAsync(null);
+
+        Assert.Single(vm.Items);
+        Assert.Equal("Could not delete the source. Check your free space and try again.", vm.Status.Message);
         Assert.True(vm.Status.IsError);
     }
 
@@ -437,14 +464,14 @@ public class SourcesViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task DownloadNow_RunCannotStart_SaysWhy()
+    public async Task DownloadNow_RunCannotFinish_SaysSo()
     {
         using var vm = Create(await SourcesAsync(Source("One")));
         _downloader.Error = new IOException("The disk is full.");
 
         await vm.DownloadNowCommand.ExecuteAsync(null);
 
-        Assert.Equal("Download failed: The disk is full.", vm.Status.Message);
+        Assert.Equal("Could not finish the download. Check your free space and try again.", vm.Status.Message);
         Assert.True(vm.Status.IsError);
     }
 

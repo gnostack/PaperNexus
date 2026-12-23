@@ -31,12 +31,16 @@ public abstract class SettingsGroupViewModel : ObservableObject
     // the refusal instead of "Settings saved.".
     private bool _refusedPart;
 
-    protected SettingsGroupViewModel(ISettingsStore settingsStore)
+    protected SettingsGroupViewModel(ISettingsStore settingsStore, ILogger logger)
     {
         Store = settingsStore.ThrowIfNull();
+        Logger = logger.ThrowIfNull();
     }
 
     protected ISettingsStore Store { get; }
+
+    // Where a failure's detail goes; the screen shows only its sentence (FailureSentences).
+    protected ILogger Logger { get; }
 
     // A line for the screen's status line; raised on the thread that made the change.
     public event Action<SettingsStatus>? StatusReported;
@@ -137,7 +141,8 @@ public abstract class SettingsGroupViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            Report($"Error saving settings: {ex.Message}", StatusTone.Error, holds: true);
+            Logger.LogError(ex, "Saving the settings failed.");
+            Report(FailureSentences.SettingsNotSaved, StatusTone.Error, holds: true);
         }
     }
 

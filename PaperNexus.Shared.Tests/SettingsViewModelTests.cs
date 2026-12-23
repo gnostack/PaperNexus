@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using PaperNexus.Core;
 using PaperNexus.ViewModels;
 using Xunit;
@@ -26,10 +27,10 @@ public class SettingsViewModelTests : IDisposable
     {
         var viewModel = TestHelpers.WithoutSynchronizationContext(() => new SettingsViewModel(
             _store,
-            new DownloadSettingsViewModel(_store),
-            new SlideshowSettingsViewModel(_store, TestSettingRules.Phone),
-            new DebugSettingsViewModel(_store, new TestAppInfo(), logLevels ?? new LogLevelSwitch(false), reset ?? new RecordingFactoryReset()),
-            new AboutViewModel(new TestAppInfo(), shellOpener ?? new NoOpShellOpener(), _eggs),
+            new DownloadSettingsViewModel(_store, NullLogger<DownloadSettingsViewModel>.Instance),
+            new SlideshowSettingsViewModel(_store, TestSettingRules.Phone, NullLogger<SlideshowSettingsViewModel>.Instance),
+            new DebugSettingsViewModel(_store, new TestAppInfo(), logLevels ?? new LogLevelSwitch(false), reset ?? new RecordingFactoryReset(), NullLogger<DebugSettingsViewModel>.Instance),
+            new AboutViewModel(new TestAppInfo(), shellOpener ?? new NoOpShellOpener(), _eggs, NullLogger<AboutViewModel>.Instance),
             new SecretsViewModel(_store, new TestDeviceEggs(PhoneEggs)),
             _eggs));
         return viewModel;
@@ -101,7 +102,7 @@ public class SettingsViewModelTests : IDisposable
 
         viewModel.About.OpenHomepageCommand.Execute(null);
 
-        Assert.Equal("Could not open the browser: No app opens web addresses.", viewModel.Status.Message);
+        Assert.Equal("Could not open the browser. Check that one is installed.", viewModel.Status.Message);
         Assert.True(viewModel.Status.IsError);
     }
 

@@ -92,8 +92,12 @@ public sealed partial class SlideshowSettingsViewModel : SettingsGroupViewModel
 
     private readonly IExactTimingPermission? _exactTimingPermission;
 
-    public SlideshowSettingsViewModel(ISettingsStore settingsStore, IDeviceSettingRules deviceRules, IExactTimingPermission? exactTimingPermission = null)
-        : base(settingsStore)
+    public SlideshowSettingsViewModel(
+        ISettingsStore settingsStore,
+        IDeviceSettingRules deviceRules,
+        ILogger<SlideshowSettingsViewModel> logger,
+        IExactTimingPermission? exactTimingPermission = null)
+        : base(settingsStore, logger)
     {
         deviceRules.ThrowIfNull();
         OffersExactTiming = deviceRules.OffersExactTiming;
@@ -301,7 +305,8 @@ public sealed partial class SlideshowSettingsViewModel : SettingsGroupViewModel
         }
         catch (Exception ex)
         {
-            Report($"Error saving settings: {ex.Message}", StatusTone.Error, holds: true);
+            Logger.LogError(ex, "Saving Exact timing as off failed.");
+            Report(FailureSentences.SettingsNotSaved, StatusTone.Error, holds: true);
         }
     }
 

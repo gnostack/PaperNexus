@@ -28,8 +28,9 @@ public sealed partial class DesktopSettingsViewModel : SettingsGroupViewModel
     public DesktopSettingsViewModel(
         ISettingsStore settingsStore,
         IShellOpener shellOpener,
+        ILogger<DesktopSettingsViewModel> logger,
         IStartupRegistration? startupRegistration = null)
-        : base(settingsStore)
+        : base(settingsStore, logger)
     {
         _shellOpener = shellOpener.ThrowIfNull();
         _startupRegistration = startupRegistration;
@@ -75,7 +76,8 @@ public sealed partial class DesktopSettingsViewModel : SettingsGroupViewModel
         }
         catch (Exception ex)
         {
-            Report($"Failed to update startup registration: {ex.Message}", StatusTone.Error);
+            Logger.LogError(ex, "Turning Run on startup {State} failed.", value ? "on" : "off");
+            Report(FailureSentences.StartupNotChanged(value), StatusTone.Error);
         }
         SaveSoon();
     }
@@ -92,7 +94,8 @@ public sealed partial class DesktopSettingsViewModel : SettingsGroupViewModel
         }
         catch (Exception ex)
         {
-            Report($"Could not open folder: {ex.Message}", StatusTone.Error);
+            Logger.LogError(ex, "Opening the folder {Folder} failed.", folder);
+            Report(FailureSentences.FolderNotOpened, StatusTone.Error);
         }
     }
 

@@ -21,6 +21,7 @@ public sealed partial class SourceFormViewModel : ObservableObject
     public const string DefaultTitleJPath = "$[*].title";
 
     private readonly IWallpaperSources _sources;
+    private readonly ILogger _logger;
 
     // The source being edited, or null when adding.
     private readonly SourceKey? _editedKey;
@@ -67,16 +68,17 @@ public sealed partial class SourceFormViewModel : ObservableObject
     public event Action<bool>? Finished;
 
     // A form for a new source: enabled, the usual picture-finding rules, no schedule (every
-    // hour once saved).
-    public SourceFormViewModel(IWallpaperSources sources)
+    // hour once saved). The logger is the opening screen's own.
+    public SourceFormViewModel(IWallpaperSources sources, ILogger logger)
     {
         _sources = sources.ThrowIfNull();
+        _logger = logger.ThrowIfNull();
         Title = AddTitle;
     }
 
     // A form filled with an existing source's fields; Save replaces exactly that source.
-    public SourceFormViewModel(IWallpaperSources sources, SourceKey key, SourceFields editing)
-        : this(sources)
+    public SourceFormViewModel(IWallpaperSources sources, ILogger logger, SourceKey key, SourceFields editing)
+        : this(sources, logger)
     {
         editing.ThrowIfNull();
         _editedKey = key.ThrowIfNull();
@@ -132,14 +134,18 @@ public sealed partial class SourceFormViewModel : ObservableObject
 
             ShowTestResult(SuccessText(outcome.Images));
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cts.IsCancellationRequested)
         {
             // Superseded by a newer test, or the form closed: the result is not wanted
         }
         catch (Exception ex)
         {
-            if (!cts.IsCancellationRequested)
-                ShowError($"Test failed: {ex.Message}");
+            // Includes the feed reader's time running out, which arrives as a cancellation
+            if (cts.IsCancellationRequested)
+                return;
+            _logger.LogError(ex, "Testing the source {Name} failed.", fields.Name);
+            var problem = SourceTestProblems.From(ex, fields);
+            ShowError(FailureSentences.SourceTestFailed(problem));
         }
         finally
         {
@@ -169,7 +175,8 @@ public sealed partial class SourceFormViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            ShowError($"Error saving settings: {ex.Message}");
+            _logger.LogError(ex, "Saving the source {Name} failed.", fields.Name);
+            ShowError(FailureSentences.SourceNotSaved);
             return;
         }
         finally

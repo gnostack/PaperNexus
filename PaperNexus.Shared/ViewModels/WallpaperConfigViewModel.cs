@@ -70,6 +70,9 @@ public partial class WallpaperConfigViewModel : ObservableObject
     // through a group's update.
     private readonly ISettingsStore _settingsStore;
 
+    // Where a failure's detail goes; the status bar shows only its sentence (FailureSentences).
+    private readonly ILogger<WallpaperConfigViewModel> _logger;
+
     private CancellationTokenSource _statusCts = new();
 
     // Guards the _statusCts swap. Status messages are raised from the UI thread and from
@@ -96,6 +99,7 @@ public partial class WallpaperConfigViewModel : ObservableObject
         AnnotationSettingsViewModel annotation,
         DebugSettingsViewModel debug,
         AboutViewModel about,
+        ILogger<WallpaperConfigViewModel> logger,
         ISwitchWallpaper? switchWallpaper = null,
         IDownloadWallpapers? downloadWallpapers = null,
         ICheckForUpdates? checkForUpdates = null)
@@ -112,6 +116,7 @@ public partial class WallpaperConfigViewModel : ObservableObject
         Annotation = annotation.ThrowIfNull();
         Debug = debug.ThrowIfNull();
         About = about.ThrowIfNull();
+        _logger = logger.ThrowIfNull();
         _windowContext = SynchronizationContext.Current;
         _switchWallpaper = switchWallpaper;
         _downloadWallpapers = downloadWallpapers;
@@ -284,8 +289,8 @@ public partial class WallpaperConfigViewModel : ObservableObject
     public SourceFormViewModel CreateSourceForm(SourceItem? editing)
     {
         var form = editing is null
-            ? new SourceFormViewModel(_wallpaperSources)
-            : new SourceFormViewModel(_wallpaperSources, editing.Key, editing.Fields);
+            ? new SourceFormViewModel(_wallpaperSources, _logger)
+            : new SourceFormViewModel(_wallpaperSources, _logger, editing.Key, editing.Fields);
         return form;
     }
 
@@ -397,7 +402,8 @@ public partial class WallpaperConfigViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            await ShowTransientStatusAsync("✗ " + DownloadSentence.ErrorText(ex));
+            _logger.LogError(ex, "Download now failed.");
+            await ShowTransientStatusAsync("✗ " + FailureSentences.DownloadNotFinished);
         }
     }
 
