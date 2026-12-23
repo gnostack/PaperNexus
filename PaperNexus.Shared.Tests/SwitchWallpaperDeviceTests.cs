@@ -148,7 +148,7 @@ public class SwitchWallpaperDeviceTests : IDisposable
 
         Assert.Equal(picture, result);
         var written = Assert.Single(applier.SetPaths);
-        Assert.Equal(TestHelpers.PngPath, written);
+        Assert.Equal(written, Assert.Single(TestHelpers.CurrentFiles()));
         Assert.Equal((canvas.Width, canvas.Height), TestHelpers.ReadDimensions(written));
     }
 

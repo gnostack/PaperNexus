@@ -601,7 +601,7 @@ public partial class WallpaperConfigViewModel : ObservableObject
         toRemove.DisposeThumbnail();
     }
 
-    // Reloads the preview thumbnail from the processed current.png/current.jpg
+    // Reloads the preview thumbnail from the processed current wallpaper
     // and disposes the previous bitmap to avoid leaking unmanaged memory.
     public void RefreshPreviewImage()
     {
@@ -609,9 +609,8 @@ public partial class WallpaperConfigViewModel : ObservableObject
         {
             var oldImage = PreviewImage;
 
-            // Load from the processed current.png/current.jpg in the host's data folder.
-            // PNG is preferred; fall back to JPEG if the PNG version does not exist
-            var previewPath = SwitchWallpaper.FindCurrentImage(_appFolders.DataFolder);
+            // Load from the processed current wallpaper in the host's data folder.
+            var previewPath = CurrentWallpaperFiles.Find(_appFolders.DataFolder);
 
             if (previewPath is not null)
             {
