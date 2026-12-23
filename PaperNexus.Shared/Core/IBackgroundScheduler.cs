@@ -28,6 +28,10 @@ public interface IExactTimingPermission
     public Task<bool> AskAsync();
 }
 
+// A scheduled download run in which some sources failed. StartedAt tells one failed run from the
+// next, so a failure the person has closed is not shown again for the same run.
+public sealed record ScheduledDownloadFailure(DownloadOutcome Outcome, DateTimeOffset StartedAt);
+
 // What the scheduled background work last left wrong, for the tab where that work lives to say
 // so the next time it opens: the Current tab for a slideshow change, the Sources tab for a
 // scheduled download.
@@ -41,7 +45,7 @@ public interface IScheduledWorkFailures
 
     // The last scheduled download run when some of its sources failed, or null when the last
     // run worked (or none ran).
-    public Task<DownloadOutcome?> ScheduledDownloadFailureAsync();
+    public Task<ScheduledDownloadFailure?> ScheduledDownloadFailureAsync();
 
     // The person's "Download now" finished with outcome. It downloads every enabled source, so
     // when none failed it supersedes a failed scheduled run, whose line then goes.

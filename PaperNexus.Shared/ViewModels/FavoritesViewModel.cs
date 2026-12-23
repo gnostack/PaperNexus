@@ -70,16 +70,17 @@ public sealed class FavoritesViewModel : PictureListViewModel
 
     private async Task RemoveAsync(GalleryItem item)
     {
+        var started = ActionStart.Now();
         try
         {
             await Library.SetFavoriteAsync(item.FilePath, false);
             RemoveItem(item.FilePath);
-            ShowStatus(RemovedText, StatusTone.Success);
+            Status.Show(RemovedText, StatusTone.Success, started);
         }
         catch (Exception ex)
         {
             Logger.LogError(ex, "Removing the favorite {Path} failed.", item.FilePath);
-            ShowStatus(FailureSentences.FavoriteNotSaved(adding: false), StatusTone.Error);
+            Status.ShowFailure(FailureSentences.FavoriteNotSaved(adding: false));
         }
     }
 }

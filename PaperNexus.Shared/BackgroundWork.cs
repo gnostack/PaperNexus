@@ -360,13 +360,13 @@ public sealed class BackgroundWork : IHostedService, IScheduledWorkFailures, IAd
         return failed;
     }
 
-    public async Task<DownloadOutcome?> ScheduledDownloadFailureAsync()
+    public async Task<ScheduledDownloadFailure?> ScheduledDownloadFailureAsync()
     {
         var last = await _timerStore.LoadContextAsync(DownloadsJobName).ConfigureAwait(false);
-        if (last.StartedAt is null || last.LastExecutionSucceeded || last.SourcesTried is not { } tried)
+        if (last.StartedAt is not { } startedAt || last.LastExecutionSucceeded || last.SourcesTried is not { } tried)
             return null;
         var outcome = new DownloadOutcome(tried, last.SourcesFailed ?? 0);
-        return outcome;
+        return new ScheduledDownloadFailure(outcome, startedAt);
     }
 
     // The person's Download now covers every enabled source; when none failed, the last run

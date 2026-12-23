@@ -126,7 +126,7 @@ public class BackgroundWorkTests : IDisposable
 
         await work.RecordDownloadNowAsync(new DownloadOutcome(tried, failed));
 
-        Assert.Equal(new DownloadOutcome(2, 2), await work.ScheduledDownloadFailureAsync());
+        Assert.Equal(new DownloadOutcome(2, 2), (await work.ScheduledDownloadFailureAsync())?.Outcome);
     }
 
     private sealed class SettablePermission : IExactTimingPermission
@@ -430,7 +430,7 @@ public class BackgroundWorkTests : IDisposable
         await work.RunDownloadsAsync(() => finished++);
 
         Assert.Equal(1, finished);
-        Assert.Equal(new DownloadOutcome(2, 1), await work.ScheduledDownloadFailureAsync());
+        Assert.Equal(new DownloadOutcome(2, 1), (await work.ScheduledDownloadFailureAsync())?.Outcome);
 
         _downloader.Outcome = new DownloadOutcome(2, 0);
         await work.RunDownloadsAsync(() => finished++);
@@ -449,7 +449,7 @@ public class BackgroundWorkTests : IDisposable
         _downloader.Outcome = new DownloadOutcome(0, 0);
         await work.RunDownloadsAsync(() => { });
 
-        Assert.Equal(new DownloadOutcome(2, 2), await work.ScheduledDownloadFailureAsync());
+        Assert.Equal(new DownloadOutcome(2, 2), (await work.ScheduledDownloadFailureAsync())?.Outcome);
     }
 
     [Fact]
