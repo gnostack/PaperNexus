@@ -263,7 +263,7 @@ public class PictureListViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task Gallery_SaveFails_ShowsTheDesktopsErrorSentence()
+    public async Task Gallery_SaveFails_SaysWhatDidNotHappen()
     {
         var (a, _, _) = await ThreePicturesAsync();
         using var gallery = CreateGallery(new FailingUpdateStore(_store));
@@ -271,12 +271,12 @@ public class PictureListViewModelTests : IDisposable
         var card = gallery.Items.Single(i => i.FilePath == a);
 
         await card.ToggleFavoriteCommand.ExecuteAsync(null);
-        Assert.Equal("Error updating favorites: The disk is full.", gallery.Status.Message);
+        Assert.Equal(FailureSentences.FavoriteNotSaved(adding: true), gallery.Status.Message);
         Assert.True(gallery.Status.IsError);
         Assert.False(card.IsFavorite);
 
         await card.ToggleBanCommand.ExecuteAsync(null);
-        Assert.Equal("Error updating ban list: The disk is full.", gallery.Status.Message);
+        Assert.Equal(FailureSentences.BanNotSaved(banning: true), gallery.Status.Message);
         Assert.False(card.IsBanned);
     }
 

@@ -23,7 +23,7 @@ public sealed class FavoritesViewModel : PictureListViewModel
 
     // Listing the favorites only reads the settings, and reading the settings never fails (a
     // missing or damaged file reads as the defaults), so there is no sentence for it.
-    protected override string? LoadFailedText(Exception ex) => null;
+    protected override string? LoadFailedText => null;
 
     // The card's heart action is its "Remove from favorites" button; it has no ban or delete.
     protected override GalleryItem CreateItem(LibraryPicture picture)
@@ -79,7 +79,7 @@ public sealed class FavoritesViewModel : PictureListViewModel
         catch (Exception ex)
         {
             Logger.LogError(ex, "Removing the favorite {Path} failed.", item.FilePath);
-            ShowStatus($"Error removing favorite: {ex.Message}", StatusTone.Error);
+            ShowStatus(FailureSentences.FavoriteNotSaved(adding: false), StatusTone.Error);
         }
     }
 }

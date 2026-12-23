@@ -221,7 +221,8 @@ public class WallpaperLibraryTests : IDisposable
         await TestHelpers.WriteSettingsAsync(_store, _folder, currentWallpaperPath: b);
         var library = CreateLibrary(new RefusingWallpaperApplier());
 
-        await Assert.ThrowsAsync<WallpaperRefusedException>(() => library.DeleteAsync(b));
+        var failure = await Assert.ThrowsAsync<NextWallpaperNotSetException>(() => library.DeleteAsync(b));
+        Assert.IsType<WallpaperRefusedException>(failure.InnerException);
 
         Assert.False(File.Exists(b));
         Assert.True(File.Exists(a));

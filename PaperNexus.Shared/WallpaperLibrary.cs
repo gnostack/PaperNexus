@@ -31,8 +31,9 @@ public interface IWallpaperLibrary
 
     // Deletes the picture from disk and from the favorites and bans. When it was the current
     // wallpaper, the next picture in slideshow order is set; SwitchedTo is null when there was
-    // none left. A failure (the file cannot be deleted, the device refuses the next
-    // wallpaper) reaches the caller.
+    // none left. A failure reaches the caller and says how far the delete got: any other
+    // exception means the file is still there, DeleteNotSavedException that only the file is
+    // gone, NextWallpaperNotSetException that the delete is done but no next picture was set.
     public Task<DeleteOutcome> DeleteAsync(string path);
 }
 
@@ -45,6 +46,26 @@ public sealed record GalleryListing(bool FolderFound, IReadOnlyList<LibraryPictu
 // What a delete did: WasCurrent says the picture was the current wallpaper, and SwitchedTo
 // names the picture set in its place, or null when there was none.
 public sealed record DeleteOutcome(bool WasCurrent, string? SwitchedTo);
+
+// The picture's file is deleted, but the settings that still name it (as a favorite, a ban or the
+// current wallpaper) could not be saved. Deleting it again finishes the delete.
+public sealed class DeleteNotSavedException : Exception
+{
+    public DeleteNotSavedException(Exception inner)
+        : base("The picture's file was deleted but the settings could not be saved.", inner)
+    {
+    }
+}
+
+// The current wallpaper's picture is deleted, file and marks, but the next one was not set in its
+// place.
+public sealed class NextWallpaperNotSetException : Exception
+{
+    public NextWallpaperNotSetException(Exception inner)
+        : base("The picture was deleted but the next wallpaper could not be set.", inner)
+    {
+    }
+}
 
 public enum LibraryChangeKind
 {
@@ -140,12 +161,19 @@ internal sealed class WallpaperLibrary : IWallpaperLibrary, IAddSingleton<IWallp
             File.Delete(path);
 
         var wasCurrent = false;
-        await _settingsStore.UpdateAsync(latest =>
+        try
         {
-            latest.FavoriteWallpapers.RemoveAll(f => f.Equals(path, StringComparison.OrdinalIgnoreCase));
-            latest.BannedWallpapers.RemoveAll(f => f.Equals(path, StringComparison.OrdinalIgnoreCase));
-            wasCurrent = latest.CurrentWallpaperPath.Equals(path, StringComparison.OrdinalIgnoreCase);
-        }).ConfigureAwait(false);
+            await _settingsStore.UpdateAsync(latest =>
+            {
+                latest.FavoriteWallpapers.RemoveAll(f => f.Equals(path, StringComparison.OrdinalIgnoreCase));
+                latest.BannedWallpapers.RemoveAll(f => f.Equals(path, StringComparison.OrdinalIgnoreCase));
+                wasCurrent = latest.CurrentWallpaperPath.Equals(path, StringComparison.OrdinalIgnoreCase);
+            }).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            throw new DeleteNotSavedException(ex);
+        }
         Raise(LibraryChangeKind.Deleted, path);
 
         if (!wasCurrent)
@@ -153,8 +181,15 @@ internal sealed class WallpaperLibrary : IWallpaperLibrary, IAddSingleton<IWallp
 
         // The deleted path is no longer in the folder, so "next" starts again from the first
         // picture in slideshow order, as it always has.
-        var next = await _switchWallpaper.SwitchToNextAsync().ConfigureAwait(false);
-        return new DeleteOutcome(true, next);
+        try
+        {
+            var next = await _switchWallpaper.SwitchToNextAsync().ConfigureAwait(false);
+            return new DeleteOutcome(true, next);
+        }
+        catch (Exception ex)
+        {
+            throw new NextWallpaperNotSetException(ex);
+        }
     }
 
     // Adds the path to a mark list once, or removes every entry for it.

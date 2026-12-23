@@ -86,9 +86,8 @@ public abstract partial class PictureListViewModel : ObservableObject, IScrollPl
         catch (Exception ex)
         {
             Logger.LogError(ex, "Listing the pictures failed.");
-            var sentence = LoadFailedText(ex);
-            if (sentence is not null)
-                ShowStatus(sentence, StatusTone.Error);
+            if (LoadFailedText is not null)
+                ShowStatus(LoadFailedText, StatusTone.Error);
         }
         finally
         {
@@ -107,7 +106,7 @@ public abstract partial class PictureListViewModel : ObservableObject, IScrollPl
     protected abstract Task ApplyChangeAsync(LibraryChange change);
 
     // The sentence when listing failed, or null for a tab whose listing cannot fail.
-    protected abstract string? LoadFailedText(Exception ex);
+    protected abstract string? LoadFailedText { get; }
 
     // Whether this device lets the app change the wallpaper; cards are created with it.
     protected bool AllowsSetAsCurrent => _wallpaperApplier.CanSetWallpaper;
@@ -124,9 +123,10 @@ public abstract partial class PictureListViewModel : ObservableObject, IScrollPl
         }
         catch (Exception ex)
         {
-            // A refused or unreadable wallpaper leaves the current one in place
+            // A refused or unreadable wallpaper leaves the current one in place; one that only
+            // could not be saved is on the screen, and the sentence says so
             Logger.LogError(ex, "Setting {Path} as the wallpaper failed.", item.FilePath);
-            ShowStatus($"Error switching wallpaper: {ex.Message}", StatusTone.Error);
+            ShowStatus(FailureSentences.WallpaperChange(ex), StatusTone.Error);
             return;
         }
 

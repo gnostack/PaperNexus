@@ -31,6 +31,40 @@ public static class FailureSentences
     public static string SourceNotSwitched(bool turningOn) =>
         (turningOn ? "Could not turn the source on." : "Could not turn the source off.") + CheckSpace;
 
+    // --- Wallpapers ---
+
+    public const string WallpaperNotChanged = "Could not change the wallpaper. Try again.";
+    public const string WallpaperChangedNotSaved = "Wallpaper changed, but your settings could not be saved." + CheckSpace;
+    public const string WallpaperNotDeleted = "Could not delete the wallpaper. Try again.";
+    public const string WallpaperDeletedNotSaved = "Wallpaper deleted, but your settings could not be saved." + CheckSpace;
+    public const string WallpaperDeletedNextNotSet = "Wallpaper deleted, but the next one could not be set. Use Next to try again.";
+
+    // The desktop's Gallery reads the folder its settings name; the phone's has no such setting
+    // and lists again when the app starts.
+    public const string GalleryNotListedCheckFolder = "Could not list your wallpapers. Check your wallpapers folder setting.";
+    public const string GalleryNotListedReopen = "Could not list your wallpapers. Close PaperNexus and open it again.";
+
+    // A failed Next, Random or set as current: whether the device had already changed.
+    public static string WallpaperChange(Exception error) =>
+        error is WallpaperNotSavedException ? WallpaperChangedNotSaved : WallpaperNotChanged;
+
+    // A failed delete: how far it got (IWallpaperLibrary.DeleteAsync).
+    public static string WallpaperDelete(Exception error) => error switch
+    {
+        DeleteNotSavedException => WallpaperDeletedNotSaved,
+        NextWallpaperNotSetException { InnerException: WallpaperNotSavedException } => WallpaperDeletedNotSaved,
+        NextWallpaperNotSetException => WallpaperDeletedNextNotSet,
+        _ => WallpaperNotDeleted,
+    };
+
+    // A heart that could not be saved.
+    public static string FavoriteNotSaved(bool adding) =>
+        (adding ? "Could not add the wallpaper to your favorites." : "Could not remove the wallpaper from your favorites.") + CheckSpace;
+
+    // A ban, or taking one away, that could not be saved.
+    public static string BanNotSaved(bool banning) =>
+        (banning ? "Could not ban the wallpaper." : "Could not put the wallpaper back in rotation.") + CheckSpace;
+
     // --- The device ---
 
     public const string BrowserNotOpened = "Could not open the browser. Check that one is installed.";
