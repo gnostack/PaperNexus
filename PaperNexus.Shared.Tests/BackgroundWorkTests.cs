@@ -548,6 +548,22 @@ public class BackgroundWorkTests : IDisposable
         Assert.False(File.Exists(Path.Combine(_timerDir, JobTimerStore.FileName)));
     }
 
+    // The phone shows the new wallpaper, so the pop-up may not say it did not change (issue #280).
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AMenuEntryThatChangedButWasNotSaved_SaysBoth_AndRecordsNothing(bool random)
+    {
+        _switcher.NotSaved = true;
+        var work = Create();
+
+        var outcome = await work.RunShortcutChangeAsync(random);
+
+        Assert.Equal(ShortcutChangeOutcome.ChangedNotSaved, outcome);
+        Assert.Equal("Wallpaper changed, but your settings could not be saved.", ShortcutSentence.For(outcome));
+        Assert.False(File.Exists(Path.Combine(_timerDir, JobTimerStore.FileName)));
+    }
+
     [Fact]
     public async Task AMenuEntry_OnAPhoneThatForbidsChanges_MakesNoChange()
     {
@@ -652,6 +668,8 @@ public class BackgroundWorkTests : IDisposable
         public event Action<string>? WallpaperChanged;
 
         public bool Refuses { get; set; }
+        // The device takes the wallpaper but the settings cannot be saved
+        public bool NotSaved { get; set; }
         public bool HasPictures { get; set; } = true;
         // How many switches were asked for (Next, Random and set as current), and how many of
         // them were Random
@@ -687,6 +705,8 @@ public class BackgroundWorkTests : IDisposable
                 return null;
             if (Refuses)
                 throw new WallpaperRefusedException("/pictures/lake.png");
+            if (NotSaved)
+                throw new WallpaperNotSavedException(new IOException("The disk is full."));
             WallpaperChanged?.Invoke("/pictures/lake.png");
             return "/pictures/lake.png";
         }

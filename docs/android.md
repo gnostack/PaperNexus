@@ -880,6 +880,7 @@ works the same way. The decision replaced the home screen widget.
 | --- | --- |
 | The wallpaper changed | The new wallpaper; nothing else |
 | The phone refused the picture, or it could not be read | The pop-up "Could not change the wallpaper." |
+| The wallpaper changed, but the settings could not be saved | The pop-up "Wallpaper changed, but your settings could not be saved." The next change starts from the old current wallpaper, so it can set the same picture again |
 | The phone forbids wallpaper changes | The pop-up "This phone does not allow apps to change the wallpaper." (the Current tab's sentence) |
 | There are no pictures yet | PaperNexus opens, as from its icon, and the Current tab downloads (its first-open work) |
 | A change is already running (another tap, the slideshow, the app's buttons) | Nothing: no second change |

@@ -284,6 +284,11 @@ public sealed class BackgroundWork : IHostedService, IScheduledWorkFailures, IAd
             var outcome = path is null ? ShortcutChangeOutcome.NoPictures : ShortcutChangeOutcome.Changed;
             return outcome;
         }
+        catch (WallpaperNotSavedException ex)
+        {
+            _logger.LogError(ex, "The change asked for from the long-press menu was made but could not be saved.");
+            return ShortcutChangeOutcome.ChangedNotSaved;
+        }
         catch (Exception ex)
         {
             _logger.LogError(ex, "The change asked for from the long-press menu failed.");
@@ -420,6 +425,9 @@ public enum ShortcutChangeOutcome
 {
     // The wallpaper changed.
     Changed,
+
+    // The wallpaper changed, but the settings could not record it as the current one.
+    ChangedNotSaved,
 
     // The device refused the wallpaper, or the picture could not be read.
     Failed,
