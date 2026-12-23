@@ -274,23 +274,7 @@ internal sealed class TestDataFolder : IDisposable
     }
 }
 
-// Host stand-ins for the shared code's host interfaces. Every folder is the one given.
-internal sealed class TestAppFolders : IAppFolders
-{
-    public TestAppFolders(string folder)
-    {
-        SettingsFolder = folder;
-        DataFolder = folder;
-        DefaultDownloadFolder = Path.Combine(folder, "Downloads");
-    }
-
-    public string SettingsFolder { get; }
-
-    public string DataFolder { get; }
-
-    public string DefaultDownloadFolder { get; }
-}
-
+// Host stand-ins for the shared code's host interfaces.
 internal sealed class TestAppInfo : IAppInfo
 {
     public TestAppInfo(bool startedInDebugMode = false)
