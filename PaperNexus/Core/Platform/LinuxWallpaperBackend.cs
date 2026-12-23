@@ -20,27 +20,23 @@ public sealed class LinuxWallpaperBackend : IWallpaperBackend
         _logger = logger;
     }
 
-    // The fill style is applied by the same command that sets the image on KDE, so it is
-    // cached here and replayed whenever either half changes.
+    // Set together with the picture by SetWallpaper, so one change of the wallpaper is one change on
+    // screen.
     private WallpaperFillStyle _fillStyle = WallpaperFillStyle.Fill;
-    private string? _currentPath;
 
     public bool SetWallpaper(string wallpaperPath)
     {
         if (!File.Exists(wallpaperPath))
             return false;
 
-        _currentPath = wallpaperPath;
         return Apply(wallpaperPath, _fillStyle);
     }
 
+    // Only remembers the style. The switcher calls this right before SetWallpaper; setting the old
+    // picture again here made every change two changes on screen (issue #242).
     public void ApplyFillStyle(WallpaperFillStyle style)
     {
         _fillStyle = style;
-        // Re-apply against the image already on screen so the new style takes effect
-        // immediately rather than at the next scheduled switch.
-        if (_currentPath is not null)
-            Apply(_currentPath, style);
     }
 
     private bool Apply(string wallpaperPath, WallpaperFillStyle style)
@@ -66,10 +62,13 @@ public sealed class LinuxWallpaperBackend : IWallpaperBackend
         return applied;
     }
 
-    // KDE Plasma stores the wallpaper in each containment's config. Plasma only repaints
-    // when the stored value actually changes, and PaperNexus always writes to the same
-    // current.png, so the script clears the Image key before writing the real path.
-    private static bool ApplyKde(string wallpaperPath, WallpaperFillStyle style, ILogger logger)
+    // KDE Plasma stores the wallpaper in each containment's config and repaints only when the
+    // stored value changes; every change comes with a new address (CurrentWallpaperFiles).
+    //
+    // Never empty the Image key. Plasma answers an empty key with its default wallpaper and forgets
+    // to stop watching the file it showed; when that file was written again, it reloaded the other
+    // one, and if that was just deleted it showed plain white (issue #242).
+    internal static string KdeScript(string imageUri, WallpaperFillStyle style)
     {
         var fillMode = style switch
         {
@@ -82,7 +81,6 @@ public sealed class LinuxWallpaperBackend : IWallpaperBackend
             _ => 2,
         };
 
-        var imageUri = new Uri(wallpaperPath).AbsoluteUri;
         var script = $$"""
             var screens = desktops();
             for (var i = 0; i < screens.length; i++) {
@@ -90,10 +88,16 @@ public sealed class LinuxWallpaperBackend : IWallpaperBackend
                 desktop.wallpaperPlugin = "org.kde.image";
                 desktop.currentConfigGroup = Array("Wallpaper", "org.kde.image", "General");
                 desktop.writeConfig("FillMode", {{fillMode}});
-                desktop.writeConfig("Image", "");
                 desktop.writeConfig("Image", "{{imageUri}}");
             }
             """;
+        return script;
+    }
+
+    private static bool ApplyKde(string wallpaperPath, WallpaperFillStyle style, ILogger logger)
+    {
+        var imageUri = new Uri(wallpaperPath).AbsoluteUri;
+        var script = KdeScript(imageUri, style);
 
         // The qdbus binary is named differently across Qt versions and distributions.
         var found = false;
@@ -127,16 +131,18 @@ public sealed class LinuxWallpaperBackend : IWallpaperBackend
         return false;
     }
 
-    // GNOME reads the wallpaper from GSettings. Both the light and dark keys must be set,
-    // otherwise the wallpaper appears to not change under the dark colour scheme.
-    private static bool ApplyGnome(string wallpaperPath, WallpaperFillStyle style, ILogger logger)
+    // The GSettings keys GNOME reads the wallpaper from, in the order they are set. Both the light
+    // and dark keys must be set, otherwise the wallpaper appears to not change under the dark
+    // colour scheme.
+    //
+    // Never empty an address key first. GNOME Shell loads an empty address as a picture, fails, and
+    // fades to its plain background color for a moment (issue #242). Every change comes with a new
+    // address (CurrentWallpaperFiles), which is enough to repaint.
+    //
+    // The fill style goes last: set first, it would show the old picture in the new style before the
+    // new picture comes.
+    internal static IReadOnlyList<(string Key, string Value)> GnomeSettings(string imageUri, WallpaperFillStyle style)
     {
-        if (!LinuxDesktop.CommandExists("gsettings"))
-        {
-            logger.LogDebug("gsettings is not on PATH, so the GNOME backend cannot set the wallpaper.");
-            return false;
-        }
-
         var pictureOption = style switch
         {
             WallpaperFillStyle.Tile => "wallpaper",
@@ -147,21 +153,37 @@ public sealed class LinuxWallpaperBackend : IWallpaperBackend
             WallpaperFillStyle.Span => "spanned",
             _ => "zoom",
         };
+        return
+        [
+            ("picture-uri", imageUri),
+            ("picture-uri-dark", imageUri),
+            (GnomeFillStyleKey, pictureOption),
+        ];
+    }
+
+    private const string GnomeFillStyleKey = "picture-options";
+
+    private static bool ApplyGnome(string wallpaperPath, WallpaperFillStyle style, ILogger logger)
+    {
+        if (!LinuxDesktop.CommandExists("gsettings"))
+        {
+            logger.LogDebug("gsettings is not on PATH, so the GNOME backend cannot set the wallpaper.");
+            return false;
+        }
 
         var imageUri = new Uri(wallpaperPath).AbsoluteUri;
         const string schema = "org.gnome.desktop.background";
 
-        LinuxDesktop.Run("gsettings", "set", schema, "picture-options", pictureOption);
-
-        // Clearing first forces a repaint when the path is unchanged from the previous switch.
+        // One address key is enough: a GNOME older than the dark style has no picture-uri-dark
         var applied = false;
-        foreach (var key in new[] { "picture-uri", "picture-uri-dark" })
+        foreach (var (key, value) in GnomeSettings(imageUri, style))
         {
-            LinuxDesktop.Run("gsettings", "set", schema, key, "");
-            applied |= LinuxDesktop.Run("gsettings", "set", schema, key, imageUri);
+            var set = LinuxDesktop.Run("gsettings", "set", schema, key, value);
+            if (key != GnomeFillStyleKey)
+                applied |= set;
         }
-        logger.LogDebug("gsettings picture-uri update {Outcome} (picture-options={Option}).",
-            applied ? "succeeded" : "failed", pictureOption);
+        logger.LogDebug("gsettings picture-uri update {Outcome} (fill style {FillStyle}).",
+            applied ? "succeeded" : "failed", style);
         return applied;
     }
 
