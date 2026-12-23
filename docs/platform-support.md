@@ -150,12 +150,51 @@ The binary swap runs from a self-deleting script - a `.bat` driven by `cmd.exe` 
 a `.sh` driven by `/bin/sh` on Linux - with the same back up, move, relaunch, verify,
 roll back sequence on both.
 
+## The background host
+
+`DesktopHostBuilder` (`PaperNexus/DesktopHostBuilder.cs`) starts the desktop's host from a plain
+`HostBuilder` and adds the console log; `App` adds the services and the log file. The plain
+builder brings the console lifetime that "Stopping the app" depends on.
+
+Never go back to `Host.CreateDefaultBuilder` or `Host.CreateApplicationBuilder` (issue #283). Both
+read `appsettings.json` and `PaperNexus.settings.json` from the folder the app was started in, and
+watch that folder and every folder under it for changes to them. On Linux each watched folder uses
+one of the account's inotify watches (`/proc/sys/fs/inotify/max_user_watches`), and the launcher,
+the sign-in entry and an update all start the app in the home folder: the installed app held 65,161
+of 65,536, and other programs were refused theirs. PaperNexus has no such file; its settings are
+`settings.json`, read only by `SettingsStore`.
+
+Measured on published Linux builds started in a tree of 51 folders:
+
+| | Default builder | `DesktopHostBuilder` |
+| --- | --- | --- |
+| Watches requested | 51 | 0 |
+| A broken `appsettings.json` or `PaperNexus.settings.json` in the starting folder | the app crashes at start | ignored |
+| `appsettings.json` there with a `Logging` section | can silence the console log | ignored |
+| The starting folder was deleted | the app crashes at start | starts |
+
+The app's log file holds the same entries at the same levels with either builder; only the
+"Content root path" line differs. The default builder's other logs (debugger, event source, and
+warnings in the Windows event log) are left out: the log file already has every entry.
+
+To count a running app's watches, read its open inotify handles; the answer should be 0:
+
+```bash
+cat /proc/<pid>/fdinfo/* | grep -c '^inotify'
+```
+
+A copy started when the account has no watches left also shows 0, because it was refused. Then
+follow the requests instead, with `strace -f -e trace=inotify_add_watch`: a refused request is
+shown too (`ENOSPC`), though the folders under a refused one are never asked for. Clear
+`DOTNET_USE_POLLING_FILE_WATCHER` first: with it set, .NET polls and requests no watch, so a build
+with the defect also shows 0. Start the copy in a small folder, never in the home folder.
+
 ## Stopping the app
 
 The tray's Exit and a stop request run the same exit, `App.ExitApplication`, once (issue #236).
 On Linux a stop request is SIGTERM (a sign-out, a service manager), SIGINT (Ctrl+C on
-`dotnet run`) or SIGQUIT. The background host comes from `Host.CreateDefaultBuilder`, whose
-console lifetime catches those signals, cancels the runtime's termination and only calls
+`dotnet run`) or SIGQUIT. The background host (`DesktopHostBuilder`) has a console lifetime,
+which catches those signals, cancels the runtime's termination and only calls
 `StopApplication`, expecting `Main` to return; `Main` is Avalonia's dispatcher loop, which
 nothing stopped, so the app ignored the signal until it was killed. `StopRequestExit`
 (`PaperNexus/StopRequestExit.cs`) follows the host's `ApplicationStopping` into

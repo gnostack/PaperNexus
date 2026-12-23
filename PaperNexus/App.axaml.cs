@@ -52,7 +52,7 @@ public partial class App : Application
             }
 
             // Start background wallpaper services (download + switch)
-            _backgroundHost = Host.CreateDefaultBuilder()
+            _backgroundHost = DesktopHostBuilder.Create()
                 .ConfigureServices(services =>
                 {
                     // The logger follows the debug mode setting through the switch Program
