@@ -15,7 +15,7 @@ register through `IAddSingleton<T>` (the phone's are in `PaperNexus.Android/Plat
 
 | Shared interface | Used by | Desktop implementation | Phone implementation |
 | --- | --- | --- | --- |
-| `IAppFolders` | `SettingsStore`, `SwitchWallpaper`, `JobTimerStore`, `WallpaperConfigViewModel`; the logger's folder | `DesktopAppFolders` (`PlatformPaths.cs`): settings in the default install directory, `current.png`/`timers.json`/`logs/` beside the executable (`AppContext.BaseDirectory`), downloads in `Pictures/PaperNexus` | `AndroidAppFolders`: settings in the files folder, everything else in the no-backup folder |
+| `IAppFolders` | `SettingsStore`, `SwitchWallpaper`, `JobTimerStore`, `WallpaperConfigViewModel`; the logger's folder | `DesktopAppFolders` (`PlatformPaths.cs`): settings in the default install directory, `current.*`/`timers.json`/`logs/` beside the executable (`AppContext.BaseDirectory`), downloads in `Pictures/PaperNexus` | `AndroidAppFolders`: settings in the files folder, everything else in the no-backup folder |
 | `IAppInfo` | `WallpaperConfigViewModel`, `AboutViewModel`, `DebugSettingsViewModel` | `DesktopAppInfo`: `App.AppVersion`, `--debug` | `AndroidAppInfo`: "v" and the major number of the package's version name (`AppVersionLabel`); never started in debug mode |
 | `IShellOpener` | `WallpaperConfigViewModel`, `AboutViewModel`, `DesktopSettingsViewModel` | `DesktopShellOpener` (`ShellOpener.cs`) | `AndroidShellOpener`: a web address opens in the browser; no folders |
 | `IStartupRegistration` (optional) | `DesktopSettingsViewModel` | `DesktopIntegration` (`DesktopIntegration.cs`): writes only from the installed copy; `CanUpdate` is false in any other copy | none (decision 8) |
@@ -81,10 +81,62 @@ silent: the wallpaper simply does not change. Log growth is bounded regardless -
 rotates at 5 MB and keeps one previous generation, so the logs directory cannot exceed
 about 10 MB.
 
-Both KDE and GNOME only repaint when the stored value actually changes, and PaperNexus always
-writes the same `current.png`, so each backend clears the key before writing the real path.
 `swaybg` runs for as long as the wallpaper is displayed, so the backend keeps its process and
 terminates the old instance only after the replacement is running.
+
+`ApplyFillStyle` only remembers the style; `SetWallpaper` sends it with the picture, so one change of
+the wallpaper is one change on screen. On GNOME `picture-options` is set after the addresses, or the
+old picture would show in the new style first.
+
+### A new address for every change
+
+Read this before touching `CurrentWallpaperFiles`, `LinuxWallpaperBackend` or the order in
+`SwitchWallpaper.ApplyWallpaperAsync` (issue #242). Three rules:
+
+1. **Every change has an address the desktop is not set to.** The processed wallpaper is
+   `current.<number>.png` or `.jpg`, with the first number no picture in the data folder has, so in
+   normal use 1 and 2 take turns. It is not known which file an earlier run left on screen, so none
+   is reused: files left by a crash, and `current.png` or `current.jpg` from older versions, only push
+   the number up until the next change deletes them. With no file left (a Factory Reset) the desktop
+   may still be set to 1 or 2, so the time is the number once. Names repeat on purpose: GNOME Shell
+   keeps a file monitor for every address it was ever given until the person signs out.
+2. **The address is set once and never emptied.**
+3. **The file on screen is never rewritten, and goes last.** The new picture is written as
+   `current.partial`, flushed to the disk and renamed; the old file is deleted after `SetWallpaper`
+   returned true. A full disk, a refusal, an exception or a crash leaves the old file as it was; a
+   refused picture's file is deleted.
+
+Why, from the desktops' own code:
+
+- **KDE Plasma** (plasma-workspace 6.2.5 and 6.4.3, `MediaProxy`, `ImageStackView.qml`; read, not
+  observed) does nothing when the stored `Image` is the same, so rule 1. When `Image` is emptied,
+  `MediaProxy::setSource` moves to the default wallpaper without dropping its file watch on the old
+  picture. The app used to write `current.png` or, above 16 MB, `current.jpg`, and delete the other:
+  the write fired a watch left from earlier, Plasma reloaded the picture it was still set to, and when
+  that file was already deleted it showed the failed picture's background, plain white, for about a
+  second. With the address set directly, `setSource` drops the watch on the old file and adds one on
+  the new, so a name used again two changes later is neither watched nor cached (the picture item has
+  `cache: false`). The old file is safe to delete once `evaluateScript` returned: the script has
+  already moved every desktop to the new address, the reload it queued runs before anything that
+  happens later, and the picture on screen is held in memory until the new one has faded in.
+- **GNOME Shell** (50.1, `background.js`) takes an empty address as a file, fails to load it and fades
+  to the plain background color. It holds the picture on screen in memory, so its file is not needed
+  once both address keys are set. Measured with the built app in an isolated GNOME Shell with a white
+  background color, the most of it on screen during a change:
+
+  | Change | Before | After |
+  | --- | --- | --- |
+  | PNG to PNG | 14 to 17% | 0% |
+  | PNG to JPEG, JPEG to PNG | 89 to 100%, for 1.2 to 1.6 seconds | 0% |
+
+- `feh` and `xwallpaper` draw the picture and exit; `swaybg` reads the new file and the instance
+  showing the old one is stopped before that file goes.
+- **Windows** loads the picture on every `SystemParametersInfo` call, whatever its path, and keeps its
+  own copy (not run here since the names change). **Android** copies the file (`WallpaperManager.SetStream`).
+
+Known limit: Plasma writes its settings to disk up to 10 seconds after a change (libplasma,
+`Corona::requestConfigSync`). If Plasma itself crashes in that time it starts with the old address,
+whose file is gone, and shows its default wallpaper until the next change.
 
 ## Pinning to the dock or task manager on Linux
 
@@ -249,6 +301,29 @@ single-instance socket does not hand the launch over to a running copy. Keep
 `settings.json`, the downloads, the autostart entry and the launcher then all land under the
 throwaway home; a wallpaper switch still changes the real GNOME keys, so record them first (or
 turn the slideshow off in the throwaway `settings.json`).
+
+### Watching a wallpaper change on GNOME
+
+The real desktop refuses screenshots and must not be changed for a test, so run the built app in an
+isolated, headless GNOME Shell, all from installed programs:
+
+- Give it its own `HOME`, its own `XDG_RUNTIME_DIR` (a short path: a socket path is limited to 108
+  characters), a private session bus (`dbus-run-session`) and an empty stand-in system bus (a second
+  `dbus-daemon --session` whose address goes in `DBUS_SYSTEM_BUS_ADDRESS`), so it reaches neither the
+  real session nor the machine's login manager. Unset `DISPLAY`, `WAYLAND_DISPLAY`, `XDG_SESSION_ID`
+  and the `XDG_*_HOME` variables, and set `ulimit -c 0`.
+- Start `gnome-shell --headless --virtual-monitor 1920x1080 --force-animations`. Its Xwayland display
+  is in the shell's own `DISPLAY` and `XAUTHORITY`.
+- A small extension in the throwaway home (`~/.local/share/gnome-shell/extensions/`, turned on with
+  `gsettings set org.gnome.shell enabled-extensions`) runs inside the shell: `Shell.Screenshot`'s
+  `pick_color` samples the drawn frame about every 30 ms, `screenshot` saves one, and
+  `Main.layoutManager._backgroundGroup` lists the layers being faded.
+- Set `primary-color` to white and use pictures of plain colors far from it, so any plain background
+  shows as a jump in the sampled color. A strongly noisy picture passes 16 MB and is written as JPEG.
+- Run a copy of the build output (its folder is the data folder) from an empty folder, with a
+  throwaway `settings.json` whose slideshow changes every 10 seconds.
+
+KDE Plasma is not installed here and can only be read in its source.
 
 ### Screenshots and driving the window
 

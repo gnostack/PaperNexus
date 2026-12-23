@@ -8,8 +8,11 @@ namespace PaperNexus.Tests;
 internal static class TestHelpers
 {
     // The data folder every test's host folders name: a temporary folder for this test run,
-    // so the processed current.png/current.jpg never land beside the test assembly.
+    // so the processed current wallpaper never lands beside the test assembly.
     internal static readonly string BaseDir = CreateDataFolder();
+
+    // The names versions before issue #242 gave the processed wallpaper; the first change after an
+    // update replaces them.
     internal static readonly string PngPath = Path.Combine(BaseDir, "current.png");
     internal static readonly string JpgPath = Path.Combine(BaseDir, "current.jpg");
 
@@ -280,12 +283,14 @@ internal static class TestHelpers
         await store.WriteAsync(settings);
     }
 
-    // Removes the processed current.* wallpaper files, which the switcher writes beside the
-    // test assembly. Settings are not touched here: each test owns a temporary store.
+    // Every processed wallpaper file in the shared data folder.
+    internal static string[] CurrentFiles() => Directory.GetFiles(BaseDir, "current.*");
+
+    // Removes the processed current.* wallpaper files. Settings are not touched here: each test owns a temporary store.
     internal static void Cleanup()
     {
-        TryDelete(PngPath);
-        TryDelete(JpgPath);
+        foreach (var file in CurrentFiles())
+            TryDelete(file);
     }
 
     private static void TryDelete(string path)
