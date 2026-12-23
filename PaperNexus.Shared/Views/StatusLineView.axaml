@@ -2,8 +2,8 @@
      and the strip under a phone tab's list. A failure stays, with a cross to close it (issue #278).
      The desktop's sizes are the defaults; the phone's are in its StatusLineViewStyles.axaml.
 
-     The words stay in the tree while there is no line, at no height, because a screen reader is
-     told of words that change, not of words that appear. -->
+     The view stays in the tree while there is no line, at no height, because a screen reader is
+     told of words that change, not of words that appear (StatusLineView.axaml.cs). -->
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:PaperNexus.ViewModels"

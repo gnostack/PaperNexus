@@ -106,7 +106,7 @@ PaperNexus/
 │   │   ├── ShortcutSentence.cs         # The pop-up a long-press menu entry shows, from ShortcutChangeOutcome (phone)
 │   │   ├── SearchableList.cs           # A list a person can search: every row, the ones shown, the text, "no matches"; SearchableLists (both apps)
 │   │   ├── SearchWords.cs              # The match rule: every typed word, any order, ignoring capitals and accents
-│   │   ├── StatusLine.cs               # The phone tabs' three-second confirmation line
+│   │   ├── StatusLine.cs               # What an action came to (both apps): what stays, what goes; ActionStart
 │   │   ├── IScrollPlace.cs             # A list view model that keeps its scroll place
 │   │   ├── WallpaperDisplayName.cs     # A wallpaper's shown name from its file name
 │   │   └── GalleryItem.cs              # Gallery item view model
@@ -119,6 +119,9 @@ PaperNexus/
 │       ├── NonEmptyNumericUpDown.cs    # Number box that keeps its number when emptied (every settings number, both apps)
 │       ├── OnOffButton.cs              # A button that tells a screen reader whether it is on: the heart and the ban (both apps)
 │       ├── SearchBox.axaml(.cs)        # The search box above each list (both apps)
+│       ├── StatusLineView.axaml(.cs)   # The status line with the cross that closes a failure (both apps)
+│       ├── StatusLineStyles.axaml      # The status line's colors (both apps)
+│       ├── StatusText.cs               # The status line's words, whole in the tooltip when cut
 │       └── ScreenOrderVirtualizingStackPanel.cs # Picture lists' items panel: virtualizes, screen readers hear cards in screen order (both apps)
 ├── PaperNexus.Shared.Tests/             # Tests for PaperNexus.Shared (xUnit)
 ├── PaperNexus/                          # Desktop host (Windows/Linux exe)
@@ -197,9 +200,8 @@ PaperNexus/
     │   ├── SearchBoxStyles.axaml       # The search box's phone sizes
     │   ├── IconToggleSwitchTheme.axaml # Switch look without the words column (re-check on Avalonia updates)
     │   ├── PictureListStyles.axaml     # Card and picture-button styles
-    │   ├── StatusLineStyles.axaml      # Confirmation-line styles (every tab)
     │   ├── TextSizes.cs                # The app's text sizes at the phone's font size (named resources; issue #234)
-    │   ├── StatusLineView.axaml(.cs)   # The confirmation line's strip under a tab's list (never over it)
+    │   ├── StatusLineViewStyles.axaml  # The status line's phone sizes (the strip under a tab's list, never over it)
     │   ├── MainScreenState.cs          # Selected tab, kept for the process's lifetime
     │   ├── ListPlace.cs                # Keeps a list's scroll place in its view model
     │   └── ConfirmationDialog.axaml(.cs) # Reusable in-page question (dimmed page, centered box, optional title)
@@ -237,6 +239,7 @@ PaperNexus/
 - **`NonScrollableComboBox`:** Suppresses scroll wheel unless dropdown is open - prevents accidental changes while scrolling the settings page.
 - **`NonEmptyNumericUpDown` (`PaperNexus.Shared/Views/`):** Every settings number on both devices (retention, the interval, the favorites weight, the title's size). Avalonia's `NumericUpDown` turns an emptied box into no value; this one keeps its number through `NumericUpDown.OnCoerceValue`, so nothing is saved while the box is empty and the box shows the last saved number again once it is left (issue #262). The settings groups therefore hold plain numbers, with no rule of their own for an empty box.
 - **Picture library (`PaperNexus.Shared/WallpaperLibrary.cs`):** `IWallpaperLibrary` holds the rules for listing the gallery (newest first by last write time) and the favorites (hearted order), hearting, banning and deleting pictures, for both devices. **No view model reads or writes `FavoriteWallpapers`/`BannedWallpapers` or deletes a picture file itself**; each asks the library and shows the result. One delete rule: the file, its favorite and its ban go, and deleting the current wallpaper sets the next one. The library raises `Changed` after every save (and `PicturesChanged` after a download run), so every open screen follows changes made on another; view models apply it on the thread that created them. Setting a picture as the wallpaper stays with `ISwitchWallpaper`.
+- **Status line (issue #278):** every line that says what an action came to, on both apps, is a `StatusLine`; a failure stays until the person closes it or something they do afterwards works, and an action hands over its `ActionStart` so a late result does not take a failure away. **Read `docs/ui-style-guide.md`, "Status line", before adding or changing an action that reports there.** The phone's Current tab is the one exception (`failuresStay: false`): its failures still go after three seconds.
 - **Searching a list (issue #251):** the Gallery, Favorites and Sources lists of both apps are each a `SearchableList<T>` (`PaperNexus.Shared/ViewModels/`): `All` holds every row, `Shown` the ones that match, in the same order, and the screen binds to `Shown`. **Rows are added, moved, removed and refreshed only through `Change`**, which then shows exactly what matches, and a row is looked up in `All`, never in `Shown`, so a change reaches a row the search hides. `SearchableLists` says what each list is called and what a search in it looks at: a picture's title, a source's name and web address. The text lives in the view model (across tabs, until the desktop's window closes or the app ends) and is never saved; adding a source clears it. `SearchBox` (`PaperNexus.Shared/Views/`) shows it, always above the list. The filtering stays out of `IWallpaperLibrary` and `IWallpaperSources`, which know nothing of screens. See `docs/android.md`, "Searching a list", and `docs/ui-style-guide.md`, "Search box".
 - **Favorites:** Heart toggle, stored in `settings.json`, excluded from retention cleanup. The Favorites tab shows one `GalleryItem` card per favorite (thumbnail, title, set-as-current and remove buttons), built by the ViewModel's `FavoritesSearch` list and sharing the Gallery's thumbnail load/dispose handlers. On the phone `CardThumbnails` loads a list's thumbnails once a layout pass has finished rather than while a card is built, because a recreated screen is first laid out against one pixel and then at the wrong scale (issue #274; docs/android.md, "The cards' pictures follow the list's width"). Every Gallery and Favorites card on both devices holds its picture in `PictureFrame` (`PaperNexus.Shared/Views/`), 16:9 of the card's width and at most 280 px tall on the desktop, so a card is the same height before and after its thumbnail loads: a card whose height followed its thumbnail made the virtualizing list jump and rebuild the cards on screen while scrolling back up (issue #239).
 - **Failure sentences (`PaperNexus.Shared/ViewModels/FailureSentences.cs`):** an exception's message never reaches a screen in either app (issue #276): the phone's Release build has only resource keys in it, and it can hold a file path. A failed action logs the exception and shows a sentence from `FailureSentences`, the only place these words are written: what did not happen, then what to do. A sentence is true for every failure that can reach it, so a change or delete that got half way has its own (`WallpaperNotSavedException`, `DeleteNotSavedException`, `NextWallpaperNotSetException`). Refusals the app decides itself keep their words beside their rule. Read `docs/ui-style-guide.md`, "Failure sentences", before showing any failure.

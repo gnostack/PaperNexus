@@ -1,6 +1,9 @@
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Animation;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -13,6 +16,14 @@ namespace PaperNexus.Views;
 
 // Shows a screen's StatusLine on both devices, with the cross that closes a failure. What shows and
 // for how long is the StatusLine's.
+//
+// A screen reader is told each new line without the focus moving to it. Avalonia 12.2.2 does that on
+// Windows for a control with AutomationProperties.LiveSetting, and on Android only for one that has
+// a value (its ValueNodeInfoProvider makes that node a live region), so the view is a text whose
+// value cannot be edited. It is the view and not the words inside it, because Avalonia's Android
+// accessibility reports changes only of controls whose parent a screen reader has visited, and it
+// visits nothing inside a view of no height (measured). On Linux Avalonia announces nothing; there
+// the words are read when the person moves to them.
 public partial class StatusLineView : UserControl
 {
     // The cross's button: the phone's touch target is 48.
@@ -37,9 +48,13 @@ public partial class StatusLineView : UserControl
     // The line followed while this view is on the screen. On the phone it outlives the view.
     private StatusLine? _followed;
 
+    // The words are about to be told to a screen reader.
+    private bool _isTelling;
+
     public StatusLineView()
     {
         InitializeComponent();
+        AutomationProperties.SetLiveSetting(this, AutomationLiveSetting.Polite);
     }
 
     public double ButtonSize
@@ -118,7 +133,52 @@ public partial class StatusLineView : UserControl
             OnWindowThread(ShowWords);
     }
 
-    private void ShowWords() => Words.Text = ShowsMarks ? _followed?.MarkedMessage : _followed?.Message;
+    private void ShowWords()
+    {
+        Words.Text = ShowsMarks ? _followed?.MarkedMessage : _followed?.Message;
+        TellScreenReader();
+    }
+
+    // Tells a screen reader the words, once they are laid out: before that the view has no height,
+    // and a screen reader passes over what is not on the screen. A new line changes its tone and
+    // then its words, which are told once.
+    private void TellScreenReader()
+    {
+        if (_isTelling)
+            return;
+        _isTelling = true;
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                _isTelling = false;
+                (ControlAutomationPeer.FromElement(this) as StatusLinePeer)?.TellWords();
+            },
+            DispatcherPriority.Loaded);
+    }
+
+    protected override AutomationPeer OnCreateAutomationPeer() => new StatusLinePeer(this);
+
+    private sealed class StatusLinePeer(StatusLineView owner) : ControlAutomationPeer(owner), IValueProvider
+    {
+        private string? _told;
+
+        public bool IsReadOnly => true;
+
+        public string? Value => owner.Words.Text;
+
+        public void SetValue(string? value) => throw new NotSupportedException();
+
+        public void TellWords()
+        {
+            var before = _told;
+            _told = Value;
+            RaisePropertyChangedEvent(AutomationElementIdentifiers.NameProperty, before, _told);
+        }
+
+        protected override string? GetNameCore() => Value;
+
+        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Text;
+    }
 
     // The same failure again: its words fade in once more, so a second try does not look ignored,
     // and a screen reader is told them again.
@@ -126,7 +186,7 @@ public partial class StatusLineView : UserControl
     {
         OnWindowThread(() =>
         {
-            Words.SayAgain();
+            TellScreenReader();
             var fade = new Animation
             {
                 Duration = TimeSpan.FromMilliseconds(400),

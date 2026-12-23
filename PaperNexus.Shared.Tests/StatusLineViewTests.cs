@@ -176,7 +176,7 @@ public class StatusLineViewTests(HeadlessSession headless)
         {
             var line = new StatusLine();
             var (window, view, _) = Show(line);
-            var peer = ControlAutomationPeer.CreatePeerForElement(WordsOf(view));
+            var peer = ControlAutomationPeer.CreatePeerForElement(view);
             var changes = new List<object?>();
             peer.PropertyChanged += (_, e) =>
             {
@@ -184,6 +184,7 @@ public class StatusLineViewTests(HeadlessSession headless)
                     changes.Add(e.NewValue);
             };
             line.ShowFailure("No.");
+            Dispatcher.UIThread.RunJobs();
             line.ShowFailure("No.");
             Dispatcher.UIThread.RunJobs();
             var provider = peer.GetProvider<IValueProvider>()!;
