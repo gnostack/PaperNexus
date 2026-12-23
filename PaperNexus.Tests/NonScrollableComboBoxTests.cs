@@ -88,6 +88,65 @@ public class NonScrollableComboBoxTests
         Assert.Same(Assert.Single(selected), Assert.Single(peer.GetChildren()));
     }
 
+    // The list and its chosen item both say the choice's place in the whole list, never "1 of 1"
+    // for the one item a closed list holds.
+    [Theory]
+    [InlineData(0, 4)]
+    [InlineData(2, 4)]
+    [InlineData(3, 4)]
+    [InlineData(0, 1)]
+    [InlineData(799, 800)]
+    public void TheChoicesPlace_IsItsPlaceInTheWholeList(int chosen, int count)
+    {
+        var list = ListOf(Enumerable.Range(1, count).Select(i => $"Font {i}").ToList(), chosen);
+        var peer = ControlAutomationPeer.CreatePeerForElement(list);
+        var item = Assert.Single(peer.GetChildren());
+
+        Assert.Equal((chosen + 1, count), (peer.GetPositionInSet(), peer.GetSizeOfSet()));
+        Assert.Equal((chosen + 1, count), (item.GetPositionInSet(), item.GetSizeOfSet()));
+    }
+
+    [Fact]
+    public void AfterAChange_ThePlaceAndTheNameFollow()
+    {
+        var list = ListOf(new[] { "Alphabetical", "Oldest first", "Random" }, 0);
+        var peer = ControlAutomationPeer.CreatePeerForElement(list);
+        var item = Assert.Single(peer.GetChildren());
+        var names = new List<object?>();
+        item.PropertyChanged += (_, e) => names.Add(e.NewValue);
+
+        list.SelectedIndex = 1;
+        list.SelectedIndex = 2;
+
+        Assert.Same(item, Assert.Single(peer.GetChildren()));
+        Assert.Equal(["Oldest first", "Random"], names);
+        Assert.Equal((3, 3), (item.GetPositionInSet(), item.GetSizeOfSet()));
+        Assert.Equal((3, 3), (peer.GetPositionInSet(), peer.GetSizeOfSet()));
+    }
+
+    // Avalonia's -1 is "no position", which a screen reader leaves unsaid.
+    [Fact]
+    public void NoChoice_HasNoPlace()
+    {
+        var list = ListOf(new[] { "Alphabetical", "Random" }, -1);
+        var peer = ControlAutomationPeer.CreatePeerForElement(list);
+
+        Assert.Equal((-1, -1), (peer.GetPositionInSet(), peer.GetSizeOfSet()));
+    }
+
+    // Windows screen readers take the choice from here.
+    [Fact]
+    public void TheListsValue_IsStillTheChoice()
+    {
+        var list = ListOf(new[] { "Alphabetical", "Random" }, 1);
+        var peer = ControlAutomationPeer.CreatePeerForElement(list);
+        var value = peer.GetProvider<IValueProvider>()!;
+
+        Assert.Equal("Random", value.Value);
+        list.SelectedIndex = -1;
+        Assert.Null(value.Value);
+    }
+
     // The settings window's options are view model records, which a list shows by their label: a
     // screen reader must hear that label and never the record's type name.
     [Fact]

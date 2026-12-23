@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Selection;
@@ -34,11 +35,40 @@ public class NonScrollableComboBox : ComboBox
 // AvaloniaUI/Avalonia issue 22251). A screen reader was left with the label alone (issue #288).
 // An open list needs nothing: its items are its children. Windows takes the choice from the
 // list's value, which this leaves as it is.
+//
+// The chosen item is the closed list's only one, so a screen reader that counts it says
+// "1 of 1". The list and the item both give the choice's real place instead ("3 of 4"). Windows
+// is given the list's place too, as its position in the set.
 public class NonScrollableComboBoxAutomationPeer : ComboBoxAutomationPeer
 {
+    private ChosenItemAutomationPeer? _chosenItem;
+
     public NonScrollableComboBoxAutomationPeer(NonScrollableComboBox owner)
         : base(owner)
     {
+    }
+
+    // The choice's place in the whole list, counted from 1; 0 when nothing is chosen.
+    internal int ChosenPosition => Owner.SelectedIndex + 1;
+
+    internal int ItemCount => Owner.ItemCount;
+
+    // The chosen item's words, as Avalonia reads them; null when nothing is chosen.
+    internal string? ChosenName => base.GetSelectionCore()?.SingleOrDefault()?.GetName();
+
+    private bool ShowsAChoiceClosed => !Owner.IsDropDownOpen && ChosenPosition > 0;
+
+    protected override IReadOnlyList<AutomationPeer>? GetSelectionCore()
+    {
+        if (!ShowsAChoiceClosed)
+        {
+            return base.GetSelectionCore();
+        }
+
+        // Always the same object: a screen reader finds the chosen item among the children only
+        // when it is the one listed there
+        _chosenItem ??= new ChosenItemAutomationPeer(this);
+        return [_chosenItem];
     }
 
     protected override IReadOnlyList<AutomationPeer>? GetChildrenCore()
@@ -51,6 +81,16 @@ public class NonScrollableComboBoxAutomationPeer : ComboBoxAutomationPeer
         }
 
         return children.Concat(GetSelection()).ToList();
+    }
+
+    protected override int GetPositionInSetCore()
+    {
+        return ShowsAChoiceClosed ? ChosenPosition : base.GetPositionInSetCore();
+    }
+
+    protected override int GetSizeOfSetCore()
+    {
+        return ShowsAChoiceClosed ? ItemCount : base.GetSizeOfSetCore();
     }
 
     protected override void OwnerPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
@@ -66,6 +106,42 @@ public class NonScrollableComboBoxAutomationPeer : ComboBoxAutomationPeer
     {
         // Before the change is told, so the new choice is there when a screen reader asks for it
         InvalidateChildren();
+        _chosenItem?.TellNewName();
         base.OwnerSelectionChanged(sender, e);
     }
+}
+
+// The chosen item of a closed list, which has no control on screen. It answers for whatever is
+// chosen now, and like Avalonia's own object for this item it is no stop for a Windows screen
+// reader (UnrealizedElementAutomationPeer), which hears the list's value.
+internal sealed class ChosenItemAutomationPeer : UnrealizedElementAutomationPeer
+{
+    private readonly NonScrollableComboBoxAutomationPeer _list;
+    private string? _toldName;
+
+    public ChosenItemAutomationPeer(NonScrollableComboBoxAutomationPeer list)
+    {
+        _list = list;
+        _toldName = list.ChosenName;
+    }
+
+    // Orca stands on this item after the first arrow key, and hears the next choices as the
+    // item's name changing.
+    public void TellNewName()
+    {
+        var before = _toldName;
+        _toldName = _list.ChosenName;
+        RaisePropertyChangedEvent(AutomationElementIdentifiers.NameProperty, before, _toldName);
+    }
+
+    protected override string? GetNameCore() => _list.ChosenName;
+    protected override int GetPositionInSetCore() => _list.ChosenPosition;
+    protected override int GetSizeOfSetCore() => _list.ItemCount;
+    protected override AutomationPeer? GetParentCore() => _list;
+    protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.ListItem;
+    protected override string GetClassNameCore() => nameof(ComboBoxItem);
+    protected override string? GetAcceleratorKeyCore() => null;
+    protected override string? GetAccessKeyCore() => null;
+    protected override string? GetAutomationIdCore() => null;
+    protected override AutomationPeer? GetLabeledByCore() => null;
 }

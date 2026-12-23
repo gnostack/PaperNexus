@@ -419,7 +419,8 @@ items: it reports one chosen item but not which, because AT-SPI can only be give
 listed as a child (Avalonia 12.2.2, `AtSpiSelectionHandler.GetSelectedChildAsync`,
 AvaloniaUI/Avalonia issue 22251). Orca then falls back to the list's name, so it said the label and
 never the choice. `NonScrollableComboBoxAutomationPeer` lists the chosen item as a child while the
-list is closed. Heard with Orca 50.3 on scratch builds of `main` and the change (issue #288):
+list is closed. That item is the closed list's only one, which Orca counted as "1 of 1", so the
+list and the item both give the choice's place in the whole list. Heard with Orca 50.3 on scratch builds of `main` and the change (issue #288):
 
 | The person | `main` | Now |
 |---|---|---|
@@ -428,12 +429,18 @@ list is closed. Heard with Orca 50.3 on scratch builds of `main` and the change 
 | Opens the list | "Order, combo box expanded" | the same |
 | Presses an arrow key, list open | "Random, not selected" | the same |
 | Chooses, or presses Escape | "Order, combo box" | "Order, combo box, Random" |
+| Asks "where am I" on the list | "Order, combo box" | "Order, combo box, Newest first, 3 of 4" |
+| Asks it after an arrow key, list closed | "Order, combo box" | "Random, 4 of 4" |
 | Reads it object by object | "Newest first, label" | "Newest first, label", then "Newest first, list item" |
 
-All eight lists say their choice when reached, the source dialog's Type list among them; the keys
-were heard on the Order and Font lists. The windows' pixels are unchanged. Orca hears any of this
-only for a control it has read down to (issue #285), so read the window through AT-SPI before
-listening.
+All eight lists say their choice when reached and its right place when asked, the source dialog's
+Type list among them ("1 of 1", its one option) and the first, second and last of 232 fonts; the keys
+were heard on the Order, Font and Position lists. A list with no choice says its label and no place.
+An open list is Avalonia's own: "where am I" on the second of the 232 fonts says "2 of 18", the
+items it has built, on `main` too. On Windows the list's place is also its `PositionInSet` and
+`SizeOfSet` (`AutomationNode.GetPropertyValue`), not heard there yet. The windows' pixels are
+unchanged. Orca hears any of this only for a control it has read down to (issue #285), so read the
+window through AT-SPI before listening.
 
 To show the slideshow settings without changing the real wallpaper, seed the throwaway
 `settings.json` with a yearly schedule and an empty download folder, and put a stand-in `gsettings`
