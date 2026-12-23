@@ -171,21 +171,6 @@ public class StatusLineTests : IDisposable
         Assert.False(_line.IsShown);
     }
 
-    // The phone's Current tab, until its lines are decided.
-    [Fact]
-    public async Task ALineWhoseFailuresDoNotStay_ClearsThem_AndShowsEveryResult()
-    {
-        using var line = new StatusLine(failuresStay: false);
-        var before = ActionStart.Now();
-        line.Show(Failed, StatusTone.Error, ActionStart.Now(), durationMs: Short);
-        Assert.False(line.CanClose);
-        line.Show("Added to favorites.", StatusTone.Success, before, durationMs: Short);
-        Assert.Equal("Added to favorites.", line.Message);
-
-        line.Show(Failed, StatusTone.Error, ActionStart.Now(), durationMs: Short);
-        await WaitUntilGoneAsync(line);
-    }
-
     [Fact]
     public void ALineShownAfterItsOwnerIsGoneIsHarmless()
     {
@@ -196,10 +181,9 @@ public class StatusLineTests : IDisposable
         Assert.Null(error);
     }
 
-    private async Task WaitUntilGoneAsync(StatusLine? line = null)
+    private async Task WaitUntilGoneAsync()
     {
-        line ??= _line;
-        await TestHelpers.WaitUntilAsync(() => Task.FromResult(!line.IsShown));
-        Assert.False(line.IsShown);
+        await TestHelpers.WaitUntilAsync(() => Task.FromResult(!_line.IsShown));
+        Assert.False(_line.IsShown);
     }
 }

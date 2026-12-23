@@ -84,7 +84,7 @@ public sealed class WallpaperFailureTests : IDisposable
 
         Assert.Equal(2, _applier.Sets);
         Assert.Equal(ChangedNotSaved, gallery.Status.Message);
-        Assert.Equal(ChangedNotSaved, current.ErrorMessage);
+        Assert.Equal(ChangedNotSaved, current.Status.Message);
         Assert.True(current.CanSwitch);
     }
 

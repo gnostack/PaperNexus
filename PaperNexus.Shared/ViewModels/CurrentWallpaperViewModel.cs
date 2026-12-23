@@ -88,15 +88,15 @@ public partial class CurrentWallpaperViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private bool _isFavorite;
 
-    // False when the phone forbids changing the wallpaper; Next and Random then stay dimmed.
+    // False when the phone forbids changing the wallpaper; Next and Random then stay dimmed and
+    // the view shows NotAllowedText, which is a lasting state and not the result of an action.
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanSwitch))]
     private bool _isSwitchingAllowed = true;
 
-    // The red line under the buttons, or null when there is nothing wrong.
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasError))]
-    private string? _errorMessage;
+    // The failed slideshow run last told on the line, so each is told once and stays away once
+    // the person has closed it.
+    private DateTimeOffset? _slideshowFailureTold;
 
     public CurrentWallpaperViewModel(
         ISettingsStore settingsStore,
@@ -146,15 +146,12 @@ public partial class CurrentWallpaperViewModel : ObservableObject, IDisposable
     // The heart acts on the current wallpaper, so it needs one.
     public bool CanFavorite => State == CurrentWallpaperState.Showing && !string.IsNullOrEmpty(PicturePath);
 
-    public bool HasError => ErrorMessage is not null;
-
     // Delete acts on the current wallpaper, and waits while a switch or download runs.
     public bool CanDelete => CanFavorite && !IsWorking;
 
-    // The short line under the buttons that confirms a heart or a delete, for three seconds. Its
-    // failures go after three seconds too, until it is decided whether this tab keeps two lines
-    // (issue #278).
-    public StatusLine Status { get; } = new(failuresStay: false);
+    // The line under the buttons: what a heart, a delete or a change came to, and a failed
+    // slideshow change. A change that worked has no words; the new picture says it.
+    public StatusLine Status { get; } = new();
 
     public bool IsWorking
     {
@@ -186,8 +183,6 @@ public partial class CurrentWallpaperViewModel : ObservableObject, IDisposable
         try
         {
             IsSwitchingAllowed = _wallpaperApplier.CanSetWallpaper;
-            if (!IsSwitchingAllowed)
-                ErrorMessage = NotAllowedText;
 
             var settings = await _settingsStore.LoadAsync();
             var current = settings.CurrentWallpaperPath;
@@ -198,8 +193,9 @@ public partial class CurrentWallpaperViewModel : ObservableObject, IDisposable
                 return;
             }
 
-            await MakeAWallpaperAsync();
+            // Before the attempt below, whose own failure is the newer one
             await ShowSlideshowFailureAsync();
+            await MakeAWallpaperAsync(ActionStart.ByItself);
         }
         catch (Exception ex)
         {
@@ -227,10 +223,11 @@ public partial class CurrentWallpaperViewModel : ObservableObject, IDisposable
         if (IsWorking)
             return;
 
+        var started = ActionStart.Now();
         IsWorking = true;
         try
         {
-            await MakeAWallpaperAsync();
+            await MakeAWallpaperAsync(started);
         }
         finally
         {
@@ -248,6 +245,7 @@ public partial class CurrentWallpaperViewModel : ObservableObject, IDisposable
         if (!CanFavorite || path is null)
             return;
 
+        var started = ActionStart.Now();
         var makeFavorite = !IsFavorite;
         try
         {
@@ -255,15 +253,18 @@ public partial class CurrentWallpaperViewModel : ObservableObject, IDisposable
             IsFavorite = makeFavorite;
             var milestone = makeFavorite ? EasterEggShows.Favorite(favoriteCount) : null;
             if (milestone is not null)
+            {
                 _easterEggs.Request(milestone);
+                Status.ActionWorked(started);
+            }
             else
-                ShowStatus(makeFavorite ? AddedText : RemovedText, StatusTone.Success);
+                Status.Show(makeFavorite ? AddedText : RemovedText, StatusTone.Success, started);
         }
         catch (Exception ex)
         {
             // The heart keeps showing what is saved
             _logger.LogError(ex, "Failed to update favorites for {Path}.", path);
-            ShowStatus(FailureSentences.FavoriteNotSaved(makeFavorite), StatusTone.Error);
+            Status.ShowFailure(FailureSentences.FavoriteNotSaved(makeFavorite));
         }
     }
 
@@ -276,6 +277,7 @@ public partial class CurrentWallpaperViewModel : ObservableObject, IDisposable
         if (!CanDelete || path is null)
             return;
 
+        var started = ActionStart.Now();
         IsWorking = true;
         _deleting = true;
         // What went wrong after this is only that no next wallpaper was set
@@ -287,7 +289,7 @@ public partial class CurrentWallpaperViewModel : ObservableObject, IDisposable
             if (outcome.SwitchedTo is not null)
             {
                 await ShowWallpaperAsync(outcome.SwitchedTo);
-                ShowStatus($"Deleted and switched to: {Title}", StatusTone.Success);
+                Status.Show($"Deleted and switched to: {Title}", StatusTone.Success, started);
                 return;
             }
 
@@ -295,22 +297,26 @@ public partial class CurrentWallpaperViewModel : ObservableObject, IDisposable
             // next picture when there is one, otherwise download new ones
             if (await _switchWallpaper.HasWallpapersAsync())
             {
-                ShowStatus(DeletedText, StatusTone.Success);
-                await SetWallpaperAsync(_switchWallpaper.SwitchToNextAsync);
+                Status.Show(DeletedText, StatusTone.Success, started);
+                // Its failure takes that line's place, so it says the wallpaper is deleted too
+                await SetWallpaperAsync(
+                    _switchWallpaper.SwitchToNextAsync,
+                    started,
+                    ex => FailureSentences.WallpaperDelete(new NextWallpaperNotSetException(ex)));
                 return;
             }
 
-            ShowStatus(DeletedNoMoreText, StatusTone.Success);
+            Status.Show(DeletedNoMoreText, StatusTone.Success, started);
             PicturePath = null;
             Title = string.Empty;
             IsFavorite = false;
-            await MakeAWallpaperAsync();
+            await MakeAWallpaperAsync(started);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Deleting the wallpaper {Path} failed.", path);
             var sentence = deleted ? FailureSentences.WallpaperDeletedNextNotSet : FailureSentences.WallpaperDelete(ex);
-            ShowStatus(sentence, StatusTone.Error);
+            Status.ShowFailure(sentence);
         }
         finally
         {
@@ -321,8 +327,8 @@ public partial class CurrentWallpaperViewModel : ObservableObject, IDisposable
 
     // With no current wallpaper: downloads when there are no pictures, then sets the next
     // picture in slideshow order as the wallpaper. The tab shows the download sentences
-    // while it has no pictures.
-    private async Task MakeAWallpaperAsync()
+    // while it has no pictures. started is the action it is part of, or ByItself.
+    private async Task MakeAWallpaperAsync(ActionStart started)
     {
         var hasPictures = await _switchWallpaper.HasWallpapersAsync();
         if (!hasPictures)
@@ -347,23 +353,24 @@ public partial class CurrentWallpaperViewModel : ObservableObject, IDisposable
 
         State = CurrentWallpaperState.NoWallpaper;
         if (IsSwitchingAllowed)
-            await SetWallpaperAsync(_switchWallpaper.SwitchToNextAsync);
+            await SetWallpaperAsync(_switchWallpaper.SwitchToNextAsync, started, FailureSentences.WallpaperChange);
     }
 
-    // Runs one switch from a button: Next and Random dim while it works, and the red line
-    // says when the phone did not take the new wallpaper.
+    // Runs one switch from a button: Next and Random dim while it works, and the line says when
+    // the phone did not take the new wallpaper.
     private async Task SwitchAsync(Func<Task<string?>> switchOperation)
     {
         if (!CanSwitch)
             return;
 
+        var started = ActionStart.Now();
         IsWorking = true;
         try
         {
-            var switched = await SetWallpaperAsync(switchOperation);
+            var hadPicture = await SetWallpaperAsync(switchOperation, started, FailureSentences.WallpaperChange);
             // The pictures are gone (deleted by retention, or by hand): fetch new ones
-            if (!switched && ErrorMessage is null)
-                await MakeAWallpaperAsync();
+            if (!hadPicture)
+                await MakeAWallpaperAsync(started);
         }
         finally
         {
@@ -372,11 +379,9 @@ public partial class CurrentWallpaperViewModel : ObservableObject, IDisposable
     }
 
     // Sets a wallpaper with switchOperation and shows it. Returns false when there was
-    // nothing to set; a failure shows the red line and leaves the current wallpaper shown.
-    private async Task<bool> SetWallpaperAsync(Func<Task<string?>> switchOperation)
+    // nothing to set; a failure shows its sentence and leaves the current wallpaper shown.
+    private async Task<bool> SetWallpaperAsync(Func<Task<string?>> switchOperation, ActionStart started, Func<Exception, string> sentence)
     {
-        if (IsSwitchingAllowed)
-            ErrorMessage = null;
         try
         {
             var path = await Task.Run(switchOperation);
@@ -384,12 +389,13 @@ public partial class CurrentWallpaperViewModel : ObservableObject, IDisposable
                 return false;
 
             await ShowWallpaperAsync(path);
+            Status.ActionWorked(started);
             return true;
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Changing the wallpaper failed.");
-            ErrorMessage = FailureSentences.WallpaperChange(ex);
+            Status.ShowFailure(sentence(ex));
             return true;
         }
     }
@@ -403,9 +409,6 @@ public partial class CurrentWallpaperViewModel : ObservableObject, IDisposable
         IsFavorite = picture.IsFavorite;
         State = CurrentWallpaperState.Showing;
     }
-
-    // Shows a line for three seconds, replacing any earlier one.
-    private void ShowStatus(string message, StatusTone tone) => Status.Show(message, tone, ActionStart.Now());
 
     // A wallpaper set anywhere in the app (another copy of this tab, after Android recreated
     // the screen) is shown here too. Raised on a background thread.
@@ -465,7 +468,7 @@ public partial class CurrentWallpaperViewModel : ObservableObject, IDisposable
                         PicturePath = null;
                         Title = string.Empty;
                         IsFavorite = false;
-                        await MakeAWallpaperAsync();
+                        await MakeAWallpaperAsync(ActionStart.ByItself);
                     }
                     finally
                     {
@@ -480,20 +483,28 @@ public partial class CurrentWallpaperViewModel : ObservableObject, IDisposable
         }
     }
 
-    // A failed background slideshow change shows as the red line under the buttons, unless
-    // the line already says something else; the next change that works takes it away
-    // (IScheduledWorkFailures, issue #203 step 5).
+    // A failed background slideshow change shows on the line and stays as every failure does; the
+    // next change that works takes it away too (IScheduledWorkFailures, issue #203 step 5).
     private async Task ShowSlideshowFailureAsync()
     {
         if (_scheduledFailures is null)
             return;
         try
         {
-            var failed = await _scheduledFailures.SlideshowChangeFailedAsync();
-            if (failed && ErrorMessage is null && IsSwitchingAllowed)
-                ErrorMessage = SlideshowFailedText;
-            else if (!failed && ErrorMessage == SlideshowFailedText)
-                ErrorMessage = null;
+            var failedAt = await _scheduledFailures.SlideshowChangeFailedAtAsync();
+            if (failedAt is null)
+            {
+                Status.Clear(SlideshowFailedText);
+                _slideshowFailureTold = null;
+                return;
+            }
+
+            // Changed is raised for the downloads too, so this can be the run already told. On a
+            // phone that forbids changes, the lasting line says why.
+            if (_slideshowFailureTold == failedAt || !IsSwitchingAllowed)
+                return;
+            _slideshowFailureTold = failedAt;
+            Status.ShowFailure(SlideshowFailedText);
         }
         catch (Exception ex)
         {

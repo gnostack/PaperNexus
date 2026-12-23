@@ -1,8 +1,9 @@
 <!-- The Current tab (issue #203, steps 3 and 4): the current wallpaper full width, its title
      beneath it, and the heart, Next, Random and delete buttons. While there is no picture, a
      placeholder in the picture's place says why: downloading, or the download failed with a Try
-     again button. A short line under the buttons confirms a heart or a delete; a red line says
-     when the wallpaper cannot be changed. Delete asks first, in a box over the page. -->
+     again button. The status line under the buttons says what a heart, a delete or a change came
+     to; a red line above it says when the phone does not allow changes at all. Delete asks first,
+     in a box over the page. -->
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:PaperNexus.ViewModels"
@@ -12,7 +13,7 @@
 
     <UserControl.Styles>
         <StyleInclude Source="/Views/PictureListStyles.axaml"/>
-        <StyleInclude Source="avares://PaperNexus.Shared/Views/StatusLineStyles.axaml"/>
+        <StyleInclude Source="/Views/StatusLineViewStyles.axaml"/>
         <!-- The delete icon keeps its color when disabled, so the whole button dims instead,
              as the desktop dims a disabled button. -->
         <Style Selector="Button.delete:disabled">
@@ -111,22 +112,20 @@
                 </Button>
             </WrapPanel>
 
-            <!-- Confirms a heart or a delete for three seconds: green when it worked, red when not -->
-            <TextBlock Text="{Binding Status.Message}"
-                       Classes="status"
-                       Classes.success="{Binding Status.IsSuccess}"
-                       Classes.error="{Binding Status.IsError}"
-                       FontSize="{DynamicResource LabelFontSize}"
-                       TextAlignment="Center"
-                       Margin="16,12,16,0"
-                       IsVisible="{Binding Status.IsShown}"/>
-
-            <TextBlock Text="{Binding ErrorMessage}"
+            <!-- A lasting state of the phone, not a result: it has no cross and never goes -->
+            <TextBlock Text="{x:Static vm:CurrentWallpaperViewModel.NotAllowedText}"
                        Foreground="#F87171"
                        FontSize="{DynamicResource LabelFontSize}"
                        TextWrapping="Wrap" TextAlignment="Center"
-                       Margin="16,12,16,16"
-                       IsVisible="{Binding HasError}"/>
+                       Margin="16,12,16,0"
+                       IsVisible="{Binding !IsSwitchingAllowed}"/>
+
+            <!-- What a heart, a delete or a change came to. It sits on the page itself rather than in
+                 a strip, so it has no background and is centered like the buttons above it -->
+            <views:StatusLineView DataContext="{Binding Status}"
+                                  Background="Transparent"
+                                  HorizontalAlignment="Center"
+                                  TextBlock.TextAlignment="Center"/>
         </StackPanel>
     </ScrollViewer>
 

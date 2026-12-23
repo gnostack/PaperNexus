@@ -37,11 +37,12 @@ public sealed record ScheduledDownloadFailure(DownloadOutcome Outcome, DateTimeO
 // scheduled download.
 public interface IScheduledWorkFailures
 {
-    // Raised, on a background thread, when either fact changes.
+    // Raised, on a background thread, when either fact changes, and for each run that fails.
     public event Action? Changed;
 
-    // True when the last background slideshow change failed and no change has worked since.
-    public Task<bool> SlideshowChangeFailedAsync();
+    // When the last background slideshow change started, if it failed and no change has worked
+    // since; otherwise null. The start tells one failed run from the next, as a download's does.
+    public Task<DateTimeOffset?> SlideshowChangeFailedAtAsync();
 
     // The last scheduled download run when some of its sources failed, or null when the last
     // run worked (or none ran).

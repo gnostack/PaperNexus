@@ -28,7 +28,7 @@ project and its logic and view models in the shared project.
 | `Views/KeyboardLift.cs` | Keeps the keyboard off what is being typed: lifts a page's content by the part of the keyboard above the navigation bar and scrolls the focused field (with its hint) into view (on the Settings tab a text box being typed in also whenever the list's height changes because the confirmation line shows or goes; a tapped switch or button is left where the person scrolled it), and sets the lift again from where the keyboard is when the page comes back on screen. The Sources form and the Settings tab use it (see "Sources"). |
 | `Views/PictureListStyles.axaml` | The card, picture-button and ban-icon styles both picture lists and the Current tab share. |
 | `Views/TextSizes.cs` | The app's text sizes, converted at the phone's font size each time the activity is created (see "Font size"). |
-| `PaperNexus.Shared/Views/StatusLineView.axaml(.cs)`, `Views/StatusLineViewStyles.axaml` | The confirmation line of the Gallery, Favorites, Sources and Settings tabs: a strip in its own row under the tab's list, above the tabs, shown only while there is a line, so it never covers a control or takes its taps (issue #235). A failure has a cross at its right end (48 dp). The view is shared with the desktop's status bar; the styles are the phone's sizes. The Current tab's line sits under its buttons instead. |
+| `PaperNexus.Shared/Views/StatusLineView.axaml(.cs)`, `Views/StatusLineViewStyles.axaml` | The confirmation line of the Gallery, Favorites, Sources and Settings tabs: a strip in its own row under the tab's list, above the tabs, shown only while there is a line, so it never covers a control or takes its taps (issue #235). A failure has a cross at its right end (48 dp). The view is shared with the desktop's status bar; the styles are the phone's sizes. The Current tab shows the same view under its buttons, centered and without the strip's background. |
 | `PictureFrame` (`PaperNexus.Shared/Views/PictureFrame.cs`, shared with the desktop's cards) | Holds a card's picture in a 16:9 box as wide as the card, so every card has the same height. |
 | `CardThumbnails` (`PaperNexus.Shared/Views/CardThumbnails.cs`, in the shared project so its rules are tested) | Keeps one picture list's thumbnails at the list's width in screen pixels: loads them once the list is laid out, again when that width changes, and releases one when the list clears or reuses its card (through `CardThumbnailHolder`) or the tab leaves the screen (see "The cards' pictures follow the list's width"). |
 | `Views/ConfirmationDialog.axaml(.cs)` | The reusable in-page question: the page dimmed, a box in the middle (as wide as `ChoiceDialog`'s whatever the question, long text wrapping inside) with an optional title line, cancel and confirm buttons, a destructive confirm in the delete color. `await ShowAsync(...)` answers true or false; a tap on the dimmed page (`BackdropTap`) or Android's back (`BackClosesDialog`) cancels. |
@@ -103,14 +103,18 @@ Decisions that are easy to undo by accident:
   no pictures, then sets the next picture in slideshow order (the same rule as Next), with no
   tap.
 - Next and Random both dim while either runs, and the heart stays usable.
-- A change the phone does not take shows "Could not change the wallpaper. Try again." in red
-  under the buttons, keeps the current wallpaper shown, and the buttons work again at once.
+- One status line under the buttons says what a heart, a delete or a change came to; a failure stays
+  as on every tab (see "Failure messages"). A change that worked has no words, since the new picture
+  says it, and takes an earlier failure away.
+- A change the phone does not take shows "Could not change the wallpaper. Try again." on the line,
+  keeps the current wallpaper shown, and the buttons work again at once.
 - A phone that forbids changing the wallpaper (`IWallpaperApplier.CanSetWallpaper` is false)
-  shows "This phone does not allow apps to change the wallpaper." in red, and Next and Random
-  stay dimmed.
+  shows "This phone does not allow apps to change the wallpaper." in red above the line, and Next and
+  Random stay dimmed. It is a lasting state, so it has no cross and never goes.
 - After a background slideshow change failed (the phone refused the picture, or it could not be
-  read), the tab shows "The slideshow could not change the wallpaper. Tap Next to try again." in
-  red under the buttons when it opens, or at once if it is open. The next change that works - a
+  read), the line shows "The slideshow could not change the wallpaper. Tap Next to try again." when
+  the tab opens, or at once if it is open. Each failed run is shown once, so closing it keeps it away
+  until another run fails or the app starts again. The next change that works - a
   background one, Next, Random or set as current - takes it away. The fact is the slideshow's
   entry in `timers.json` (`BackgroundWork`, read through `IScheduledWorkFailures`).
 - A picture that cannot be read (a damaged file) leaves the placeholder's empty #1E1E1E box in its
@@ -123,9 +127,8 @@ Decisions that are easy to undo by accident:
   `ImageResizing.CreatePngOfWidth` (the shared imaging layer) rather than held at 4K.
 - Each activity gets a new view; the view model lives as long as the process (see "Keeping
   the screen"), so the first-open work runs once (`EnsureLoadedAsync`).
-- The heart says "Added to favorites." or "Removed from favorites." in a line under the
-  buttons for three seconds (green; a failure is red, "Could not add the wallpaper to
-  your favorites. …").
+- The heart says "Added to favorites." or "Removed from favorites." on the line for three seconds
+  (green), or what it could not do (red, "Could not add the wallpaper to your favorites. …").
 - The delete button (the desktop's trash icon, after Random) asks "Delete this wallpaper file
   from disk?" in the in-page dialog, with "Cancel" and "Delete"; Android's back answers Cancel
   and the app stays open. On Delete the picture leaves
@@ -528,11 +531,10 @@ login, minimize to tray, automatic updates, the folder) or the title fields.
 
 ## Failure messages
 
-**How long one stays (issue #278).** On the Gallery, Favorites, Sources and Settings tabs a failure
-stays on the tab's line until the person closes it with the cross, or something they do afterwards
-works; the newest failure replaces the one before. The rule is `StatusLine`'s, shared with the
+**How long one stays (issue #278).** A failure stays on its tab's line until the person closes it with
+the cross, or something they do afterwards works; the newest failure replaces the one before. The rule is `StatusLine`'s, shared with the
 desktop (`docs/ui-style-guide.md`, "Status line"). Each tab keeps its own, through a change of tab and
-a recreated screen. The Current tab's two lines are as they were.
+a recreated screen.
 
 Measured (Release, Android 16, 1080x2400): the longest favorite failure takes two lines at font scale
 1.0 and four at 2.0, where its strip is 150 dp tall. With the number keyboard open at 2.0 the strip sits

@@ -46,7 +46,6 @@ public sealed partial class StatusLine : ObservableObject, IDisposable
     // How long a confirmation stays.
     internal const int DurationMs = 3000;
 
-    private readonly bool _failuresStay;
     private readonly object _lock = new();
     private CancellationTokenSource _clearCts = new();
 
@@ -65,10 +64,6 @@ public sealed partial class StatusLine : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(CanClose))]
     [NotifyPropertyChangedFor(nameof(MarkedMessage))]
     private StatusTone _tone;
-
-    // failuresStay is false only for the phone's Current tab, whose lines issue #278 left as they
-    // were: its failures go after three seconds like the rest.
-    public StatusLine(bool failuresStay = true) => _failuresStay = failuresStay;
 
     // A failure was shown again in the same words (a second try that failed too). Nothing on the
     // line changes then, so the view makes it visibly appear again.
@@ -98,8 +93,8 @@ public sealed partial class StatusLine : ObservableObject, IDisposable
 
     public bool IsError => Tone == StatusTone.Error;
 
-    // A failure that stays is closed by the person; nothing else needs closing.
-    public bool CanClose => IsShown && IsError && _failuresStay;
+    // A failure stays until the person closes it; nothing else needs closing.
+    public bool CanClose => IsShown && IsError;
 
     // Shows a line, replacing any earlier one, unless a failure is showing that started's action
     // did not come after. hold keeps a "working" line until the next one; other lines go after
@@ -121,8 +116,7 @@ public sealed partial class StatusLine : ObservableObject, IDisposable
         Message = message;
         if (again)
             ShownAgain?.Invoke();
-        var stays = hold || (tone == StatusTone.Error && _failuresStay);
-        if (!stays)
+        if (!hold && tone != StatusTone.Error)
             _ = ClearAfterAsync(durationMs, cts);
     }
 
