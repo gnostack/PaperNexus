@@ -58,7 +58,8 @@ public class SwitchWallpaperTests : IAsyncLifetime, IDisposable
 
         // Assert
         Assert.NotNull(result);
-        Assert.True(File.Exists(TestHelpers.PngPath), "current.png should exist after switch");
+        var current = Assert.Single(TestHelpers.CurrentFiles());
+        Assert.Equal(".png", Path.GetExtension(current));
         Assert.False(File.Exists(TestHelpers.JpgPath), "stale current.jpg should be deleted");
     }
 
@@ -78,7 +79,8 @@ public class SwitchWallpaperTests : IAsyncLifetime, IDisposable
 
         // Assert
         Assert.NotNull(result);
-        Assert.True(File.Exists(TestHelpers.JpgPath), "current.jpg should exist after JPEG fallback");
+        var current = Assert.Single(TestHelpers.CurrentFiles());
+        Assert.Equal(".jpg", Path.GetExtension(current));
         Assert.False(File.Exists(TestHelpers.PngPath), "stale current.png should be deleted");
     }
 
@@ -98,10 +100,7 @@ public class SwitchWallpaperTests : IAsyncLifetime, IDisposable
 
         // Assert
         Assert.NotNull(result);
-        var pngExists = File.Exists(TestHelpers.PngPath);
-        var jpgExists = File.Exists(TestHelpers.JpgPath);
-        Assert.True(pngExists || jpgExists, "At least one current file should exist");
-        Assert.False(pngExists && jpgExists, "Only one format should exist at a time");
+        Assert.Single(TestHelpers.CurrentFiles());
     }
 
     [Fact]
