@@ -126,7 +126,7 @@ public class BackgroundWorkTests : IDisposable
 
         await work.RecordDownloadNowAsync(new DownloadOutcome(tried, failed));
 
-        Assert.Equal(new DownloadOutcome(2, 2), await work.ScheduledDownloadFailureAsync());
+        Assert.Equal(new DownloadOutcome(2, 2), (await work.ScheduledDownloadFailureAsync())?.Outcome);
     }
 
     private sealed class SettablePermission : IExactTimingPermission
@@ -260,7 +260,7 @@ public class BackgroundWorkTests : IDisposable
         await work.RunSlideshowAsync(At(12, 30));
 
         Assert.Equal(1, _switcher.Nexts);
-        Assert.False(await work.SlideshowChangeFailedAsync());
+        Assert.Null(await work.SlideshowChangeFailedAtAsync());
         var recorded = await Timers().LoadContextAsync(BackgroundWork.SlideshowJobName);
         Assert.Equal(At(12, 30), recorded.ScheduledFor);
         Assert.Equal((At(13, 0), false), _scheduler.Slideshow[^1]);
@@ -396,7 +396,7 @@ public class BackgroundWorkTests : IDisposable
 
         await work.RunSlideshowAsync(At(12, 30));
 
-        Assert.True(await work.SlideshowChangeFailedAsync());
+        Assert.Equal(_clock.Now, await work.SlideshowChangeFailedAtAsync());
         Assert.Equal(1, changes);
 
         // The person taps Next and it works
@@ -404,7 +404,38 @@ public class BackgroundWorkTests : IDisposable
         await _switcher.SwitchToNextAsync();
 
         await WaitUntil(() => Volatile.Read(ref changes) == 2);
-        Assert.False(await work.SlideshowChangeFailedAsync());
+        Assert.Null(await work.SlideshowChangeFailedAtAsync());
+    }
+
+    // The person may have closed the first one's line, so the second is told too (issue #278).
+    [Fact]
+    public async Task ASecondRefusedChangeInARow_IsTold_WithItsOwnStart()
+    {
+        var work = Create();
+        var changes = 0;
+        work.Changed += () => changes++;
+        _switcher.Refuses = true;
+        _clock.Now = At(12, 30);
+        await work.RunSlideshowAsync(At(12, 30));
+        Assert.Equal(At(12, 30), await work.SlideshowChangeFailedAtAsync());
+
+        _clock.Now = At(13, 0);
+        await work.RunSlideshowAsync(At(13, 0));
+
+        Assert.Equal(2, changes);
+        Assert.Equal(At(13, 0), await work.SlideshowChangeFailedAtAsync());
+    }
+
+    [Fact]
+    public async Task AChangeThatWorks_WithNoFailureBefore_IsNoNews()
+    {
+        var work = Create();
+        var changes = 0;
+        work.Changed += () => changes++;
+
+        await work.RunSlideshowAsync(At(12, 30));
+
+        Assert.Equal(0, changes);
     }
 
     [Fact]
@@ -415,7 +446,7 @@ public class BackgroundWorkTests : IDisposable
 
         await work.RunSlideshowAsync(At(12, 30));
 
-        Assert.False(await work.SlideshowChangeFailedAsync());
+        Assert.Null(await work.SlideshowChangeFailedAtAsync());
     }
 
     // --- A scheduled download run ---
@@ -430,7 +461,7 @@ public class BackgroundWorkTests : IDisposable
         await work.RunDownloadsAsync(() => finished++);
 
         Assert.Equal(1, finished);
-        Assert.Equal(new DownloadOutcome(2, 1), await work.ScheduledDownloadFailureAsync());
+        Assert.Equal(new DownloadOutcome(2, 1), (await work.ScheduledDownloadFailureAsync())?.Outcome);
 
         _downloader.Outcome = new DownloadOutcome(2, 0);
         await work.RunDownloadsAsync(() => finished++);
@@ -449,7 +480,7 @@ public class BackgroundWorkTests : IDisposable
         _downloader.Outcome = new DownloadOutcome(0, 0);
         await work.RunDownloadsAsync(() => { });
 
-        Assert.Equal(new DownloadOutcome(2, 2), await work.ScheduledDownloadFailureAsync());
+        Assert.Equal(new DownloadOutcome(2, 2), (await work.ScheduledDownloadFailureAsync())?.Outcome);
     }
 
     [Fact]

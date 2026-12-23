@@ -137,7 +137,7 @@ public sealed partial class DebugSettingsViewModel : SettingsGroupViewModel
         {
             var answered = _answered;
             CloseQuestions();
-            Report(CancelledSentence(answered), StatusTone.Neutral, DebugLineDurationMs);
+            Report(CancelledSentence(answered), StatusTone.Neutral, ActionStart.Now(), DebugLineDurationMs);
             return;
         }
 
@@ -150,7 +150,7 @@ public sealed partial class DebugSettingsViewModel : SettingsGroupViewModel
 
         CloseQuestions();
         DebugMode = true;
-        Report(EnabledSentence, StatusTone.Neutral, DebugLineDurationMs);
+        Report(EnabledSentence, StatusTone.Neutral, ActionStart.Now(), DebugLineDurationMs);
     }
 
     private async Task AnswerFactoryResetQuestionAsync(bool yes)
@@ -176,7 +176,7 @@ public sealed partial class DebugSettingsViewModel : SettingsGroupViewModel
         catch (Exception ex)
         {
             Logger.LogError(ex, "The factory reset failed.");
-            Report(FailureSentences.FactoryResetNotFinished, StatusTone.Neutral, DebugLineDurationMs);
+            ReportFailure(FailureSentences.FactoryResetNotFinished);
         }
     }
 

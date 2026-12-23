@@ -55,6 +55,26 @@ public class SourcesViewModelTests : IDisposable
         await WaitUntil(() => vm.Status.Message is null);
     }
 
+    // The background work also raises Changed for the slideshow, which is no news about downloads.
+    [Fact]
+    public async Task TheLine_OnceClosed_StaysAwayForThatRun_AndComesBackForTheNextFailedOne()
+    {
+        var failures = new FakeScheduledFailures { DownloadFailure = new DownloadOutcome(2, 1) };
+        using var vm = Create(await SourcesAsync(Source("One"), Source("Two")), failures);
+        await vm.EnsureLoadedAsync();
+        Assert.True(vm.Status.CanClose);
+        vm.Status.Clear();
+
+        failures.RaiseChanged();
+        await Task.Delay(100);
+        Assert.Null(vm.Status.Message);
+
+        failures.FailedRunAt = failures.FailedRunAt.AddHours(1);
+        failures.RaiseChanged();
+
+        await WaitUntil(() => vm.Status.Message == "The last scheduled download failed for 1 of 2 sources.");
+    }
+
     [Fact]
     public async Task DownloadNow_IsHandedToTheBackgroundWork()
     {
@@ -254,6 +274,24 @@ public class SourcesViewModelTests : IDisposable
         Assert.Single(vm.Items);
         Assert.Equal("Could not delete the source. Check your free space and try again.", vm.Status.Message);
         Assert.True(vm.Status.IsError);
+    }
+
+    // A failure stays (issue #278), also when a download already running then finishes.
+    [Fact]
+    public async Task Delete_FailedSave_StaysWhenAnEarlierDownloadFinishes()
+    {
+        using var vm = Create(new FailingWrites(await SourcesAsync(Source("One"))));
+        await vm.LoadAsync();
+        _downloader.Outcome = new DownloadOutcome(1, 0);
+        _downloader.Gate = new TaskCompletionSource();
+        var download = vm.DownloadNowCommand.ExecuteAsync(null);
+        await vm.Items[0].DeleteCommand.ExecuteAsync(null);
+
+        _downloader.Gate.SetResult();
+        await download;
+
+        Assert.Equal("Could not delete the source. Check your free space and try again.", vm.Status.Message);
+        Assert.True(vm.Status.CanClose);
     }
 
     [Fact]

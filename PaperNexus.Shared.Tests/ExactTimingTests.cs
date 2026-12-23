@@ -118,7 +118,7 @@ public class ExactTimingTests : IDisposable
         Assert.False(group.ExactTiming);
         var line = Assert.Single(reports);
         Assert.Equal(SlideshowSettingsViewModel.ExactTimingNeedsPermissionSentence, line.Text);
-        Assert.True(line.Holds);
+        Assert.Equal(StatusTone.Error, line.Tone);
         await TestHelpers.WaitUntilAsync(async () => !await SavedExactTimingAsync());
     }
 

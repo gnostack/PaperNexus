@@ -70,6 +70,9 @@ public sealed partial class DesktopSettingsViewModel : SettingsGroupViewModel
     {
         if (!CanChangeRunOnStartup)
             return;
+        // The setting is saved whether or not the registration worked. This start keeps that
+        // save's "Settings saved." from taking the failure away (StatusLine).
+        var started = ActionStart.Now();
         try
         {
             _startupRegistration?.Update(value);
@@ -77,9 +80,9 @@ public sealed partial class DesktopSettingsViewModel : SettingsGroupViewModel
         catch (Exception ex)
         {
             Logger.LogError(ex, "Turning Run on startup {State} failed.", value ? "on" : "off");
-            Report(FailureSentences.StartupNotChanged(value), StatusTone.Error);
+            ReportFailure(FailureSentences.StartupNotChanged(value));
         }
-        SaveSoon();
+        SaveSoon(started);
     }
 
     [RelayCommand]
@@ -88,14 +91,16 @@ public sealed partial class DesktopSettingsViewModel : SettingsGroupViewModel
         var folder = Folder;
         if (string.IsNullOrEmpty(folder))
             return;
+        var started = ActionStart.Now();
         try
         {
             _shellOpener.OpenFolder(folder);
+            ReportWorked(started);
         }
         catch (Exception ex)
         {
             Logger.LogError(ex, "Opening the folder {Folder} failed.", folder);
-            Report(FailureSentences.FolderNotOpened, StatusTone.Error);
+            ReportFailure(FailureSentences.FolderNotOpened);
         }
     }
 

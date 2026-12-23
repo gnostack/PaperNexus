@@ -280,6 +280,62 @@ public class PictureListViewModelTests : IDisposable
         Assert.False(card.IsBanned);
     }
 
+    // A failure stays (issue #278): a switch already under way finishes without taking it away,
+    // and a heart tapped afterwards takes its place.
+    [Fact]
+    public async Task Gallery_AFailureStaysUntilALaterTapWorks()
+    {
+        var (a, _, c) = await ThreePicturesAsync();
+        await _store.UpdateAsync(latest => latest.FavoriteWallpapers.Add(EarlierFavorite));
+        var store = new FailingStore(_store);
+        using var gallery = CreateGallery(store);
+        await gallery.LoadAsync();
+        var card = gallery.Items.Single(i => i.FilePath == a);
+        _switcher.Gate = new TaskCompletionSource();
+        var switching = gallery.Items.Single(i => i.FilePath == c).SetAsCurrentCommand.ExecuteAsync(null);
+        store.UpdatesBeforeFailing = 0;
+        await card.ToggleFavoriteCommand.ExecuteAsync(null);
+        store.UpdatesBeforeFailing = null;
+
+        _switcher.Gate.SetResult();
+        await switching;
+
+        Assert.Equal(c, (await _store.LoadAsync()).CurrentWallpaperPath);
+        Assert.Equal(FailureSentences.FavoriteNotSaved(adding: true), gallery.Status.Message);
+        Assert.True(gallery.Status.CanClose);
+
+        await card.ToggleFavoriteCommand.ExecuteAsync(null);
+
+        Assert.Equal("Added to favorites.", gallery.Status.Message);
+        Assert.True(gallery.Status.IsSuccess);
+    }
+
+    // The 1st favorite plays its egg instead of a line.
+    [Fact]
+    public async Task Gallery_AMilestoneFavoriteTakesAnEarlierFailureAway()
+    {
+        var (a, _, _) = await ThreePicturesAsync();
+        using var gallery = CreateGallery();
+        await gallery.LoadAsync();
+        gallery.Status.ShowFailure(FailureSentences.WallpaperNotChanged);
+
+        await gallery.Items.Single(i => i.FilePath == a).ToggleFavoriteCommand.ExecuteAsync(null);
+
+        Assert.False(gallery.Status.IsShown);
+    }
+
+    [Fact]
+    public async Task Gallery_ListedAgain_TakesAnEarlierFailureToListAway()
+    {
+        await ThreePicturesAsync();
+        using var gallery = CreateGallery();
+        gallery.Status.ShowFailure(FailureSentences.GalleryNotListedReopen);
+
+        await gallery.LoadAsync();
+
+        Assert.False(gallery.Status.IsShown);
+    }
+
     // On a phone that forbids changing the wallpaper, set as current stays dimmed.
     [Fact]
     public async Task Gallery_PhoneForbidsWallpaperChanges_SetAsCurrentStaysDimmed()

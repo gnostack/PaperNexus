@@ -220,10 +220,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IScrollPlace, 
         return new SettingsPicker(kind, title, choices);
     }
 
-    private void OnStatusReported(SettingsStatus status)
-    {
-        Status.Show(status.Text, status.Tone, status.Holds, status.DurationMs);
-    }
+    private void OnStatusReported(SettingsStatus status) => Status.Show(status);
 
     // Stops following the groups, which live as long as the process too.
     public void Dispose()

@@ -28,9 +28,11 @@ public sealed partial class SourcesViewModel : ObservableObject, IScrollPlace, I
     private readonly ILogger<SourcesViewModel> _logger;
     private readonly SynchronizationContext? _screenContext;
     private readonly IScheduledWorkFailures? _scheduledFailures;
-    // The failed scheduled download's line while it is shown, so a run that works removes it
-    // and nothing else
+    // The failed scheduled download last told on the line: its sentence, so a run that works
+    // removes that line and nothing else, and its run, so it is told once and stays away once the
+    // person has closed it
     private string? _failureLine;
+    private DateTimeOffset? _failureTold;
     private bool _isDisposed;
 
     // Counts the listings started, so only the newest is shown.
@@ -90,8 +92,8 @@ public sealed partial class SourcesViewModel : ObservableObject, IScrollPlace, I
         await ShowScheduledDownloadFailureAsync();
     }
 
-    // A failed scheduled download shows on the line, held until the next line replaces it; the
-    // next scheduled run that works takes it away (IScheduledWorkFailures).
+    // A failed scheduled download shows on the line and stays as every failure does; the next
+    // scheduled run that works takes it away too (IScheduledWorkFailures).
     private async Task ShowScheduledDownloadFailureAsync()
     {
         if (_scheduledFailures is null)
@@ -99,17 +101,20 @@ public sealed partial class SourcesViewModel : ObservableObject, IScrollPlace, I
         try
         {
             var failure = await _scheduledFailures.ScheduledDownloadFailureAsync();
-            if (failure is not null)
-            {
-                _failureLine = ScheduledDownloadFailedText(failure);
-                Status.Show(_failureLine, StatusTone.Error, hold: true);
-            }
-            else if (_failureLine is not null && Status.Message == _failureLine)
-            {
-                Status.Clear();
-            }
             if (failure is null)
+            {
+                Status.Clear(_failureLine);
                 _failureLine = null;
+                _failureTold = null;
+                return;
+            }
+
+            // Changed is raised for the slideshow too, so this can be the run already told
+            if (_failureTold == failure.StartedAt)
+                return;
+            _failureTold = failure.StartedAt;
+            _failureLine = ScheduledDownloadFailedText(failure.Outcome);
+            Status.ShowFailure(_failureLine);
         }
         catch (Exception ex)
         {
@@ -165,12 +170,13 @@ public sealed partial class SourcesViewModel : ObservableObject, IScrollPlace, I
     [RelayCommand]
     private async Task DownloadNow()
     {
-        Status.Show(DownloadSentence.RunningText, StatusTone.Neutral, hold: true);
+        var started = ActionStart.Now();
+        Status.Show(DownloadSentence.RunningText, StatusTone.Neutral, started, hold: true);
         try
         {
             var outcome = await Task.Run(_downloadWallpapers.DownloadAllAsync);
             var (text, tone) = DownloadSentence.For(outcome);
-            Status.Show(text, tone);
+            Status.Show(text, tone, started);
             // A Download now that worked supersedes a failed scheduled run
             if (_scheduledFailures is not null)
                 await _scheduledFailures.RecordDownloadNowAsync(outcome);
@@ -178,7 +184,7 @@ public sealed partial class SourcesViewModel : ObservableObject, IScrollPlace, I
         catch (Exception ex)
         {
             _logger.LogError(ex, "Download now failed.");
-            Status.Show(FailureSentences.DownloadNotFinished, StatusTone.Error);
+            Status.ShowFailure(FailureSentences.DownloadNotFinished);
         }
     }
 
@@ -201,6 +207,7 @@ public sealed partial class SourcesViewModel : ObservableObject, IScrollPlace, I
 
     private void OnFormFinished(bool saved)
     {
+        var started = ActionStart.Now();
         var form = Form;
         if (form is not null)
             form.Finished -= OnFormFinished;
@@ -210,7 +217,7 @@ public sealed partial class SourcesViewModel : ObservableObject, IScrollPlace, I
         if (saved && form is { IsEditing: false })
             Search.ClearSearch();
         if (saved)
-            Status.Show(SavedText, StatusTone.Success);
+            Status.Show(SavedText, StatusTone.Success, started);
     }
 
     // Deletes without asking, as the desktop does. The rows are listed again rather than this one
@@ -218,33 +225,35 @@ public sealed partial class SourcesViewModel : ObservableObject, IScrollPlace, I
     // a listing that finished first may already have given this row to it.
     private async Task DeleteSourceAsync(SourceItem item)
     {
+        var started = ActionStart.Now();
         try
         {
             await _sources.DeleteAsync(item.Key);
             await LoadAsync();
-            Status.Show(SavedText, StatusTone.Success);
+            Status.Show(SavedText, StatusTone.Success, started);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Deleting the source {Name} failed.", item.Name);
-            Status.Show(FailureSentences.SourceNotDeleted, StatusTone.Error);
+            Status.ShowFailure(FailureSentences.SourceNotDeleted);
         }
     }
 
     // The switch saves at once; a failed save puts it back.
     private async Task SetEnabledAsync(SourceItem item, bool isEnabled)
     {
+        var started = ActionStart.Now();
         try
         {
             await _sources.SetEnabledAsync(item.Key, isEnabled);
             item.Apply(item.Fields with { IsEnabled = isEnabled });
-            Status.Show(SavedText, StatusTone.Success);
+            Status.Show(SavedText, StatusTone.Success, started);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Turning the source {Name} on or off failed.", item.Name);
             item.Apply(item.Fields);
-            Status.Show(FailureSentences.SourceNotSwitched(isEnabled), StatusTone.Error);
+            Status.ShowFailure(FailureSentences.SourceNotSwitched(isEnabled));
         }
     }
 
