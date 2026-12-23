@@ -11,7 +11,7 @@ public sealed class CurrentWallpaperFilesTests : IDisposable
 {
     private readonly string _pictures = Directory.CreateTempSubdirectory("PaperNexus_Pictures_").FullName;
     private readonly string _data = Directory.CreateTempSubdirectory("PaperNexus_Current_").FullName;
-    private readonly SettingsStore _store = TestHelpers.CreateSettingsStore();
+    private readonly TestSettingsStore _store = new();
     private readonly Desktop _desktop;
     private readonly SwitchWallpaper _switcher;
 
@@ -28,7 +28,7 @@ public sealed class CurrentWallpaperFilesTests : IDisposable
             try { Directory.Delete(folder, true); }
             catch { }
         }
-        TestHelpers.DeleteSettingsStore(_store);
+        _store.Dispose();
     }
 
     private string Picture(string name, byte r = 100)

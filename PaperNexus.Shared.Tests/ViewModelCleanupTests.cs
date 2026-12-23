@@ -5,26 +5,25 @@ using Xunit;
 namespace PaperNexus.Tests;
 
 // Tests for WallpaperConfigViewModel lifecycle: construction, Cleanup, and related edge cases.
-[Collection("Wallpaper")]
 public class ViewModelCleanupTests : IAsyncLifetime, IDisposable
 {
     private readonly string _wallpaperDir;
-    private readonly SettingsStore _store;
+    private readonly TestSettingsStore _store;
+    private readonly TestDataFolder _data = new();
 
     public ViewModelCleanupTests()
     {
         _wallpaperDir = Path.Combine(Path.GetTempPath(), $"PaperNexus_VM_{Guid.NewGuid():N}");
         Directory.CreateDirectory(_wallpaperDir);
-        _store = TestHelpers.CreateSettingsStore();
+        _store = new TestSettingsStore();
     }
 
     public Task InitializeAsync() => Task.CompletedTask;
 
     public async Task DisposeAsync()
     {
-        TestHelpers.Cleanup();
         // Allow any fire-and-forget saves triggered during the test to complete before
-        // the collection teardown runs so they do not hold a file lock on the test's settings file.
+        // Dispose deletes the test's folders, so they do not hold a file lock on its settings file.
         await Task.Delay(1000);
     }
 
@@ -32,7 +31,8 @@ public class ViewModelCleanupTests : IAsyncLifetime, IDisposable
     {
         try { if (Directory.Exists(_wallpaperDir)) Directory.Delete(_wallpaperDir, true); }
         catch { }
-        TestHelpers.DeleteSettingsStore(_store);
+        _store.Dispose();
+        _data.Dispose();
     }
 
     // The app's exit waits for this and then ends the process (issue #236): a change still
@@ -40,7 +40,7 @@ public class ViewModelCleanupTests : IAsyncLifetime, IDisposable
     [Fact]
     public async Task SavePendingAsync_WritesAWaitingChangeBeforeCompleting()
     {
-        var vm = TestHelpers.CreateViewModel(_store);
+        var vm = TestHelpers.CreateViewModel(_store, _data);
         vm.Download.RetentionDays = 31;
 
         await vm.SavePendingAsync();
@@ -53,7 +53,7 @@ public class ViewModelCleanupTests : IAsyncLifetime, IDisposable
     [Fact]
     public async Task Cleanup_WithPendingSave_DoesNotThrow()
     {
-        var vm = TestHelpers.CreateViewModel(_store);
+        var vm = TestHelpers.CreateViewModel(_store, _data);
 
         // Trigger a property change to arm the debounce timer (sets _hasPendingSave = true
         // while _isLoading is false, as would happen during normal use).
@@ -66,7 +66,7 @@ public class ViewModelCleanupTests : IAsyncLifetime, IDisposable
         Assert.Null(ex);
 
         // Wait for the in-flight SaveSettingsAsync to finish so it releases settings.json
-        // before the next test in the [Collection("Wallpaper")] group runs.
+        // before Dispose deletes the test's folders.
         await Task.Delay(1000);
     }
 
@@ -75,14 +75,14 @@ public class ViewModelCleanupTests : IAsyncLifetime, IDisposable
     [Fact]
     public async Task ALineShownAfterCleanup_DoesNotThrow()
     {
-        var vm = TestHelpers.CreateViewModel(_store);
+        var vm = TestHelpers.CreateViewModel(_store, _data);
         vm.Download.RetentionDays = 30;
         vm.Cleanup();
 
         var ex = Record.Exception(() => vm.Status.Show("test", StatusTone.Success, ActionStart.Now(), durationMs: 1));
 
         Assert.Null(ex);
-        // Wait for the in-flight save to finish so it releases settings.json before the next test
+        // Wait for the in-flight save to finish so it releases settings.json before Dispose
         await Task.Delay(1000);
     }
 }

@@ -12,25 +12,25 @@ namespace PaperNexus.Tests;
 // settings, renders and sets the wallpaper, then records the new current wallpaper; the
 // downloader reads them, downloads for as long as the network takes, then records each
 // source's download time. Each test makes a second writer save a favorite inside that gap.
-[Collection("Wallpaper")]
 public class SettingsLostWriteTests : IDisposable
 {
     private readonly string _wallpaperDir;
-    private readonly SettingsStore _store;
+    private readonly TestSettingsStore _store;
+    private readonly TestDataFolder _data = new();
 
     public SettingsLostWriteTests()
     {
         _wallpaperDir = Path.Combine(Path.GetTempPath(), $"PaperNexus_LostWrite_{Guid.NewGuid():N}");
         Directory.CreateDirectory(_wallpaperDir);
-        _store = TestHelpers.CreateSettingsStore();
+        _store = new TestSettingsStore();
     }
 
     public void Dispose()
     {
-        TestHelpers.Cleanup();
         try { if (Directory.Exists(_wallpaperDir)) Directory.Delete(_wallpaperDir, true); }
         catch { }
-        TestHelpers.DeleteSettingsStore(_store);
+        _store.Dispose();
+        _data.Dispose();
     }
 
     // The second writer: hearts a picture through the store, the way a settings window or
@@ -49,7 +49,7 @@ public class SettingsLostWriteTests : IDisposable
         // The device sets the wallpaper after the switcher read the settings and before it
         // records the new current wallpaper.
         var applier = new CallbackWallpaperApplier(() => AddFavoriteAsync(_store, picture).GetAwaiter().GetResult());
-        var switcher = new SwitchWallpaper(NullLogger<SwitchWallpaper>.Instance, applier, _store, TestHelpers.AppFolders, TestSettingRules.Desktop);
+        var switcher = new SwitchWallpaper(NullLogger<SwitchWallpaper>.Instance, applier, _store, _data.AppFolders, TestSettingRules.Desktop);
 
         var switched = await switcher.SwitchToNextAsync();
 
@@ -112,7 +112,7 @@ public class SettingsLostWriteTests : IDisposable
     public async Task SettingsWindowSave_KeepsWhatOtherWritersSaved()
     {
         await TestHelpers.WriteSettingsAsync(_store, _wallpaperDir);
-        var vm = TestHelpers.CreateViewModel(_store);
+        var vm = TestHelpers.CreateViewModel(_store, _data);
         await vm.LoadAsync();
         await _store.UpdateAsync(latest =>
         {
@@ -153,7 +153,7 @@ public class SettingsLostWriteTests : IDisposable
         foreach (var favorite in favorites)
             TestHelpers.CreateSmallPng(favorite);
         var progress = new EasterEggProgress(_store);
-        var switcher = new SwitchWallpaper(NullLogger<SwitchWallpaper>.Instance, NoOpWallpaperApplier.Instance, _store, TestHelpers.AppFolders, TestSettingRules.Desktop);
+        var switcher = TestHelpers.CreateSwitcher(_store, _data);
         var sourceService = new HttpWallpaperSourceService(NullLogger<HttpWallpaperSourceService>.Instance);
         var downloader = new DownloadWallpapers(NullLogger<DownloadWallpapers>.Instance, sourceService, _store);
 

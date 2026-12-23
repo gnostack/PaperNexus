@@ -11,18 +11,21 @@ namespace PaperNexus.Tests;
 
 // The settings groups both devices' settings screens use: each shows and saves only its own
 // settings, applies the desktop's rules for them, and reports each save for the status line.
+[Collection(VersionMessageCollection.Name)]
 public class SettingsGroupsTests : IDisposable
 {
-    private readonly SettingsStore _store;
+    private readonly TestSettingsStore _store;
+    private readonly TestDataFolder _data = new();
 
     public SettingsGroupsTests()
     {
-        _store = TestHelpers.CreateSettingsStore();
+        _store = new TestSettingsStore();
     }
 
     public void Dispose()
     {
-        TestHelpers.DeleteSettingsStore(_store);
+        _store.Dispose();
+        _data.Dispose();
     }
 
     // Settings no group shown on the phone owns, set away from their defaults, so a group that
@@ -689,7 +692,7 @@ public class SettingsGroupsTests : IDisposable
         // waited forever on a registration that resolved itself, which froze the desktop's
         // start before any window drew.
         var services = new ServiceCollection();
-        services.AddSingleton<IAppFolders>(TestHelpers.AppFolders);
+        services.AddSingleton<IAppFolders>(_data.AppFolders);
         services.AddSingleton<IDeviceSettingRules>(TestSettingRules.Desktop);
         services.AddSingleton(new LogLevelSwitch(false));
         services.AddServicesFrom(typeof(SettingsStore).Assembly);
@@ -830,7 +833,7 @@ public class SettingsGroupsTests : IDisposable
     public async Task Window_AHostGroupLoadsSavesReportsAndFlushesWithTheOthers()
     {
         await _store.UpdateAsync(latest => latest.WindowX = 12);
-        var vm = TestHelpers.CreateViewModel(_store);
+        var vm = TestHelpers.CreateViewModel(_store, _data);
         var hostGroup = new WindowXGroup(_store);
         vm.AddHostGroup(hostGroup);
         await vm.LoadAsync();
@@ -850,7 +853,7 @@ public class SettingsGroupsTests : IDisposable
     [Fact]
     public async Task Window_ShowsAGroupsSaveWithItsTick()
     {
-        var vm = TestHelpers.CreateViewModel(_store);
+        var vm = TestHelpers.CreateViewModel(_store, _data);
         await vm.LoadAsync();
 
         vm.Download.RetentionDays = 30;

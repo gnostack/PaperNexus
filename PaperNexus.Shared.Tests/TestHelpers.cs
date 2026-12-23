@@ -7,26 +7,6 @@ namespace PaperNexus.Tests;
 
 internal static class TestHelpers
 {
-    // The data folder every test's host folders name: a temporary folder for this test run,
-    // so the processed current wallpaper never lands beside the test assembly.
-    internal static readonly string BaseDir = CreateDataFolder();
-
-    // The names versions before issue #242 gave the processed wallpaper; the first change after an
-    // update replaces them.
-    internal static readonly string PngPath = Path.Combine(BaseDir, "current.png");
-    internal static readonly string JpgPath = Path.Combine(BaseDir, "current.jpg");
-
-    // Host folders for tests: settings and downloads are given per test, working files go to
-    // BaseDir.
-    internal static readonly TestAppFolders AppFolders = new(BaseDir);
-
-    private static string CreateDataFolder()
-    {
-        var folder = Path.Combine(Path.GetTempPath(), $"PaperNexus_Data_{Guid.NewGuid():N}");
-        Directory.CreateDirectory(folder);
-        return folder;
-    }
-
     internal static void CreateSmallPng(string path, byte r = 100, byte g = 150, byte b = 200)
     {
         CreateTestPng(path, 100, 100, r, g, b);
@@ -127,17 +107,6 @@ internal static class TestHelpers
         bitmap.Encode(file, format, quality);
     }
 
-    // A settings store rooted in its own new temporary directory. Tests never use the
-    // production store, so no test can read, write or delete the real settings.json.
-    // Its default download folder is a "Downloads" folder beside the settings, which no test
-    // creates unless it means to.
-    internal static SettingsStore CreateSettingsStore()
-    {
-        var directory = Path.Combine(Path.GetTempPath(), $"PaperNexus_Settings_{Guid.NewGuid():N}");
-        Directory.CreateDirectory(directory);
-        return new SettingsStore(directory, Path.Combine(directory, "Downloads"));
-    }
-
     // A settings view model wired to the given store and to do-nothing host services, so no
     // test opens a browser or file manager. The background services stay unregistered unless a
     // test gives one.
@@ -145,6 +114,7 @@ internal static class TestHelpers
     // current wallpaper sets the next one without touching the machine's wallpaper.
     internal static WallpaperConfigViewModel CreateViewModel(
         ISettingsStore store,
+        TestDataFolder data,
         IWallpaperSources? sources = null,
         IDownloadWallpapers? downloader = null,
         EasterEggRequests? easterEggs = null,
@@ -154,7 +124,7 @@ internal static class TestHelpers
         IShellOpener? opener = null,
         RecordingLogger<WallpaperConfigViewModel>? logger = null)
     {
-        var library = pictures ?? CreateLibrary(store, switcher);
+        var library = pictures ?? new WallpaperLibrary(store, switcher ?? CreateSwitcher(store, data));
         var wallpaperSources = sources ?? CreateWallpaperSources(store);
         var eggs = easterEggs ?? new EasterEggRequests();
         var appInfo = new TestAppInfo();
@@ -164,7 +134,7 @@ internal static class TestHelpers
                 store,
                 appInfo,
                 shellOpener,
-                AppFolders,
+                data.AppFolders,
                 library,
                 wallpaperSources,
                 eggs,
@@ -224,14 +194,10 @@ internal static class TestHelpers
         }
     }
 
-    // A picture library on the given store, with a real switcher that changes nothing on the
-    // machine (a no-op wallpaper applier, working files in BaseDir).
-    internal static WallpaperLibrary CreateLibrary(ISettingsStore store, ISwitchWallpaper? switcher = null)
-    {
-        switcher ??= new SwitchWallpaper(Microsoft.Extensions.Logging.Abstractions.NullLogger<SwitchWallpaper>.Instance, NoOpWallpaperApplier.Instance, store, AppFolders, TestSettingRules.Desktop);
-        var library = new WallpaperLibrary(store, switcher);
-        return library;
-    }
+    // A real switcher that changes nothing on the machine (a no-op wallpaper applier) and writes its
+    // working files to the test's own data folder.
+    internal static SwitchWallpaper CreateSwitcher(ISettingsStore store, TestDataFolder data) =>
+        new(NullLogger<SwitchWallpaper>.Instance, NoOpWallpaperApplier.Instance, store, data.AppFolders, TestSettingRules.Desktop);
 
     // Waits up to five seconds for condition, checked every 10 ms.
     internal static async Task WaitUntilAsync(Func<Task<bool>> condition)
@@ -256,15 +222,7 @@ internal static class TestHelpers
         list.SearchApplied -= OnApplied;
     }
 
-    // Removes the temporary directory a test store was rooted in.
-    internal static void DeleteSettingsStore(SettingsStore store)
-    {
-        var directory = Path.GetDirectoryName(store.FilePath);
-        try { if (Directory.Exists(directory)) Directory.Delete(directory, true); }
-        catch { }
-    }
-
-    internal static async Task WriteSettingsAsync(SettingsStore store, string wallpaperFolder, string currentWallpaperPath = "")
+    internal static async Task WriteSettingsAsync(TestSettingsStore store, string wallpaperFolder, string currentWallpaperPath = "")
     {
         var settings = new WallpaperNexusSettings
         {
@@ -282,20 +240,36 @@ internal static class TestHelpers
         };
         await store.WriteAsync(settings);
     }
+}
 
-    // Every processed wallpaper file in the shared data folder.
-    internal static string[] CurrentFiles() => Directory.GetFiles(BaseDir, "current.*");
-
-    // Removes the processed current.* wallpaper files. Settings are not touched here: each test owns a temporary store.
-    internal static void Cleanup()
+// The data folder of one test: where the code under test writes its working files (the processed
+// current wallpaper, timers.json, logs). A test class holds one in a field and disposes it; xUnit
+// makes a new instance of the class for each test, so no test ever sees another's files and test
+// classes can run side by side (issue #294).
+internal sealed class TestDataFolder : IDisposable
+{
+    public TestDataFolder()
     {
-        foreach (var file in CurrentFiles())
-            TryDelete(file);
+        FullPath = Directory.CreateTempSubdirectory("PaperNexus_Data_").FullName;
+        AppFolders = new TestAppFolders(FullPath);
     }
 
-    private static void TryDelete(string path)
+    public string FullPath { get; }
+
+    public TestAppFolders AppFolders { get; }
+
+    // The names versions before issue #242 gave the processed wallpaper; the first change after an
+    // update replaces them.
+    public string PngPath => Path.Combine(FullPath, "current.png");
+
+    public string JpgPath => Path.Combine(FullPath, "current.jpg");
+
+    // Every processed wallpaper file in the folder.
+    public string[] CurrentFiles() => Directory.GetFiles(FullPath, "current.*");
+
+    public void Dispose()
     {
-        try { if (File.Exists(path)) File.Delete(path); }
+        try { Directory.Delete(FullPath, true); }
         catch { }
     }
 }

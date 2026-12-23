@@ -6,13 +6,13 @@ namespace PaperNexus.Tests;
 
 // What takes a failure off the desktop's status bar, and that a button works again as soon as its
 // action is over (issue #278).
-[Collection("Wallpaper")]
 public class WallpaperConfigStatusTests : IDisposable
 {
     private const string NotAdded = "✗ Could not add the wallpaper to your favorites. Check your free space and try again.";
 
     private readonly string _folder;
-    private readonly SettingsStore _realStore;
+    private readonly TestSettingsStore _realStore;
+    private readonly TestDataFolder _data = new();
     private readonly FailingStore _store;
     private readonly GatedDownloads _downloads = new();
     private readonly GatedUpdates _updates = new();
@@ -21,7 +21,7 @@ public class WallpaperConfigStatusTests : IDisposable
     {
         _folder = Path.Combine(Path.GetTempPath(), $"PaperNexus_Status_{Guid.NewGuid():N}");
         Directory.CreateDirectory(_folder);
-        _realStore = TestHelpers.CreateSettingsStore();
+        _realStore = new TestSettingsStore();
         _store = new FailingStore(_realStore);
     }
 
@@ -29,7 +29,8 @@ public class WallpaperConfigStatusTests : IDisposable
     {
         try { Directory.Delete(_folder, true); }
         catch { }
-        TestHelpers.DeleteSettingsStore(_realStore);
+        _realStore.Dispose();
+        _data.Dispose();
     }
 
     private async Task<WallpaperConfigViewModel> OpenWindowAsync()
@@ -37,7 +38,7 @@ public class WallpaperConfigStatusTests : IDisposable
         var picture = Path.Combine(_folder, "A - a.png");
         TestHelpers.CreateSmallPng(picture);
         await TestHelpers.WriteSettingsAsync(_realStore, _folder, currentWallpaperPath: picture);
-        var vm = TestHelpers.CreateViewModel(_store, downloader: _downloads, updates: _updates);
+        var vm = TestHelpers.CreateViewModel(_store, _data, downloader: _downloads, updates: _updates);
         await vm.LoadAsync();
         await vm.LoadGalleryCommand.ExecuteAsync(null);
         return vm;

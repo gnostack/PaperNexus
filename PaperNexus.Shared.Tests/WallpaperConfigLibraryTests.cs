@@ -7,25 +7,25 @@ namespace PaperNexus.Tests;
 // The desktop settings window's gallery, favorites and delete commands, now going through the
 // shared picture library: the same messages as before, the one delete rule, and cards that
 // follow changes made elsewhere in the window.
-[Collection("Wallpaper")]
 public class WallpaperConfigLibraryTests : IDisposable
 {
     private readonly string _folder;
-    private readonly SettingsStore _store;
+    private readonly TestSettingsStore _store;
+    private readonly TestDataFolder _data = new();
 
     public WallpaperConfigLibraryTests()
     {
         _folder = Path.Combine(Path.GetTempPath(), $"PaperNexus_Window_{Guid.NewGuid():N}");
         Directory.CreateDirectory(_folder);
-        _store = TestHelpers.CreateSettingsStore();
+        _store = new TestSettingsStore();
     }
 
     public void Dispose()
     {
-        TestHelpers.Cleanup();
         try { if (Directory.Exists(_folder)) Directory.Delete(_folder, true); }
         catch { }
-        TestHelpers.DeleteSettingsStore(_store);
+        _store.Dispose();
+        _data.Dispose();
     }
 
     private string AddPicture(string name, int minutesAgo = 0)
@@ -47,7 +47,7 @@ public class WallpaperConfigLibraryTests : IDisposable
     private async Task<WallpaperConfigViewModel> OpenWindowAsync(string current)
     {
         await TestHelpers.WriteSettingsAsync(_store, _folder, currentWallpaperPath: current);
-        var vm = TestHelpers.CreateViewModel(_store);
+        var vm = TestHelpers.CreateViewModel(_store, _data);
         await vm.LoadAsync();
         vm.LoadGalleryCommand.Execute(null);
         await WaitForAsync(() => vm.Status.MarkedMessage.EndsWith("loaded."));
@@ -131,7 +131,7 @@ public class WallpaperConfigLibraryTests : IDisposable
         var hill = AddPicture("Hill - c.png", minutesAgo: 9);
         await TestHelpers.WriteSettingsAsync(_store, _folder, currentWallpaperPath: sea);
         await _store.UpdateAsync(latest => latest.FavoriteWallpapers = [lake, hill]);
-        var vm = TestHelpers.CreateViewModel(_store);
+        var vm = TestHelpers.CreateViewModel(_store, _data);
         await vm.LoadAsync();
         await TestHelpers.SearchAsync(vm.FavoritesSearch, "lake");
         Assert.Equal([lake], vm.FavoriteWallpapers.Select(f => f.FilePath));
@@ -153,7 +153,7 @@ public class WallpaperConfigLibraryTests : IDisposable
     public async Task LoadGallery_FolderMissing_SaysSo()
     {
         await TestHelpers.WriteSettingsAsync(_store, Path.Combine(_folder, "missing"));
-        var vm = TestHelpers.CreateViewModel(_store);
+        var vm = TestHelpers.CreateViewModel(_store, _data);
         await vm.LoadAsync();
 
         vm.LoadGalleryCommand.Execute(null);
@@ -188,7 +188,7 @@ public class WallpaperConfigLibraryTests : IDisposable
         var a = AddPicture("A - a.png");
         await TestHelpers.WriteSettingsAsync(_store, _folder, currentWallpaperPath: a);
         await _store.UpdateAsync(latest => latest.FavoriteWallpapers.Add(a));
-        var vm = TestHelpers.CreateViewModel(_store);
+        var vm = TestHelpers.CreateViewModel(_store, _data);
         await vm.LoadAsync();
         vm.LoadGalleryCommand.Execute(null);
         await WaitForAsync(() => vm.GalleryItems.Count == 1);
@@ -249,7 +249,7 @@ public class WallpaperConfigLibraryTests : IDisposable
             latest.FavoriteWallpapers.Add(b);
             latest.BannedWallpapers.Add(b);
         });
-        var vm = TestHelpers.CreateViewModel(_store);
+        var vm = TestHelpers.CreateViewModel(_store, _data);
         await vm.LoadAsync();
         vm.LoadGalleryCommand.Execute(null);
         await WaitForAsync(() => vm.GalleryItems.Count == 2);
@@ -271,7 +271,7 @@ public class WallpaperConfigLibraryTests : IDisposable
     {
         var only = AddPicture("Only - a.png");
         await TestHelpers.WriteSettingsAsync(_store, _folder, currentWallpaperPath: only);
-        var vm = TestHelpers.CreateViewModel(_store);
+        var vm = TestHelpers.CreateViewModel(_store, _data);
         await vm.LoadAsync();
 
         vm.DeleteCurrentWallpaperCommand.Execute(null);

@@ -6,25 +6,25 @@ namespace PaperNexus.Tests;
 
 // The picture library's rules, which both devices use: listing the gallery and the favorites,
 // hearting, banning, deleting, and the change notices every open screen follows.
-[Collection("Wallpaper")]
 public class WallpaperLibraryTests : IDisposable
 {
     private readonly string _folder;
-    private readonly SettingsStore _store;
+    private readonly TestSettingsStore _store;
+    private readonly TestDataFolder _data = new();
 
     public WallpaperLibraryTests()
     {
         _folder = Path.Combine(Path.GetTempPath(), $"PaperNexus_Library_{Guid.NewGuid():N}");
         Directory.CreateDirectory(_folder);
-        _store = TestHelpers.CreateSettingsStore();
+        _store = new TestSettingsStore();
     }
 
     public void Dispose()
     {
-        TestHelpers.Cleanup();
         try { if (Directory.Exists(_folder)) Directory.Delete(_folder, true); }
         catch { }
-        TestHelpers.DeleteSettingsStore(_store);
+        _store.Dispose();
+        _data.Dispose();
     }
 
     // A picture written minutesAgo minutes ago, so tests control "newest first".
@@ -38,7 +38,7 @@ public class WallpaperLibraryTests : IDisposable
 
     private WallpaperLibrary CreateLibrary(IWallpaperApplier? applier = null, IDownloadWallpapers? downloader = null)
     {
-        var switcher = new SwitchWallpaper(NullLogger<SwitchWallpaper>.Instance, applier ?? NoOpWallpaperApplier.Instance, _store, TestHelpers.AppFolders, TestSettingRules.Desktop);
+        var switcher = new SwitchWallpaper(NullLogger<SwitchWallpaper>.Instance, applier ?? NoOpWallpaperApplier.Instance, _store, _data.AppFolders, TestSettingRules.Desktop);
         return new WallpaperLibrary(_store, switcher, downloader);
     }
 

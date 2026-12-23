@@ -5,6 +5,7 @@ namespace PaperNexus.Tests;
 
 // The checklist is only useful if it stays in step with the eggs that actually exist, and if
 // discovery ids never drift - a changed id silently un-finds that egg for every user.
+[Collection(VersionMessageCollection.Name)]
 public class EasterEggCatalogTests
 {
     [Fact]

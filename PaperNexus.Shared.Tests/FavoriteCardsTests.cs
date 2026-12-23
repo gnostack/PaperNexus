@@ -6,21 +6,20 @@ namespace PaperNexus.Tests;
 
 // Tests for the Favorites tab cards: one GalleryItem per favorite path, kept in step
 // with settings.json when a favorite is added or removed.
-[Collection("Wallpaper")]
 public class FavoriteCardsTests : IDisposable
 {
-    private readonly SettingsStore _store;
+    private readonly TestSettingsStore _store;
+    private readonly TestDataFolder _data = new();
 
     public FavoriteCardsTests()
     {
-        TestHelpers.Cleanup();
-        _store = TestHelpers.CreateSettingsStore();
+        _store = new TestSettingsStore();
     }
 
     public void Dispose()
     {
-        TestHelpers.Cleanup();
-        TestHelpers.DeleteSettingsStore(_store);
+        _store.Dispose();
+        _data.Dispose();
     }
 
     // The commands end by holding a status message on screen for a few seconds, so the
@@ -38,7 +37,7 @@ public class FavoriteCardsTests : IDisposable
         var settings = await _store.LoadAsync();
         settings.FavoriteWallpapers = ["/tmp/Mountain Lake - abc.png", "/tmp/Desert - def.jpg"];
         await _store.WriteAsync(settings);
-        var vm = TestHelpers.CreateViewModel(_store);
+        var vm = TestHelpers.CreateViewModel(_store, _data);
 
         await vm.LoadAsync();
 
@@ -54,7 +53,7 @@ public class FavoriteCardsTests : IDisposable
         var settings = await _store.LoadAsync();
         settings.FavoriteWallpapers = ["/tmp/a.png", "/tmp/b.png"];
         await _store.WriteAsync(settings);
-        var vm = TestHelpers.CreateViewModel(_store);
+        var vm = TestHelpers.CreateViewModel(_store, _data);
         await vm.LoadAsync();
         var card = vm.FavoriteWallpapers[0];
 
@@ -71,7 +70,7 @@ public class FavoriteCardsTests : IDisposable
     [Fact]
     public async Task ToggleFavoriteOnCurrentWallpaper_AddsThenRemovesCard()
     {
-        var vm = TestHelpers.CreateViewModel(_store);
+        var vm = TestHelpers.CreateViewModel(_store, _data);
         await vm.LoadAsync();
         vm.CurrentWallpaperPath = "/tmp/current.png";
 

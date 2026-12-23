@@ -9,16 +9,16 @@ namespace PaperNexus.Tests;
 // change, and that the tab never writes a setting it does not show.
 public class SettingsViewModelTests : IDisposable
 {
-    private readonly SettingsStore _store;
+    private readonly TestSettingsStore _store;
 
     public SettingsViewModelTests()
     {
-        _store = TestHelpers.CreateSettingsStore();
+        _store = new TestSettingsStore();
     }
 
     public void Dispose()
     {
-        TestHelpers.DeleteSettingsStore(_store);
+        _store.Dispose();
     }
 
     private readonly EasterEggRequests _eggs = new();

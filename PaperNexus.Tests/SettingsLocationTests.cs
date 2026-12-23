@@ -6,6 +6,7 @@ namespace PaperNexus.Tests;
 
 // The desktop host decides where the real settings.json lives, so the guarantee that a
 // test store never touches it is checked here, against that real location.
+[Collection(XdgDataHomeCollection.Name)]
 public class SettingsLocationTests : IDisposable
 {
     private readonly string _directory;

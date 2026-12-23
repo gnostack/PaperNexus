@@ -10,9 +10,9 @@ namespace PaperNexus.Tests;
 // refusal, the Test button, and Save keeping the form open on a refusal or a failure.
 public class SourceFormViewModelTests : IDisposable
 {
-    private readonly SettingsStore _store = TestHelpers.CreateSettingsStore();
+    private readonly TestSettingsStore _store = new();
 
-    public void Dispose() => TestHelpers.DeleteSettingsStore(_store);
+    public void Dispose() => _store.Dispose();
 
     private async Task<WallpaperSources> CreateSourcesAsync(FeedHandler? handler = null, params WallpaperSource[] sources)
     {

@@ -12,7 +12,7 @@ namespace PaperNexus.Tests;
 public class DownloadOutcomeTests : IDisposable
 {
     private readonly string _downloadDir = Path.Combine(Path.GetTempPath(), $"PaperNexus_Outcome_{Guid.NewGuid():N}");
-    private readonly SettingsStore _store = TestHelpers.CreateSettingsStore();
+    private readonly TestSettingsStore _store = new();
 
     public DownloadOutcomeTests()
     {
@@ -23,7 +23,7 @@ public class DownloadOutcomeTests : IDisposable
     {
         try { if (Directory.Exists(_downloadDir)) Directory.Delete(_downloadDir, true); }
         catch { }
-        TestHelpers.DeleteSettingsStore(_store);
+        _store.Dispose();
     }
 
     private static WallpaperSource Source(string name, bool works, bool isEnabled = true) => new()

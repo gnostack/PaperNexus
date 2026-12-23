@@ -7,6 +7,7 @@ namespace PaperNexus.Tests;
 // a wallpaper, changing the annotation colour, typing in the settings window. These tests
 // pin the trigger conditions so an egg can never fire where it would be mistaken for an
 // error, and never swallow the normal behaviour.
+[Collection(VersionMessageCollection.Name)]
 public class EasterEggTests
 {
     [Fact]

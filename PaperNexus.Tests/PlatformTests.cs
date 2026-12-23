@@ -6,6 +6,7 @@ namespace PaperNexus.Tests;
 
 // Covers the cross-platform conventions that replaced the app's Windows-only assumptions.
 // Nothing here touches the registry, the desktop shell, or a real wallpaper.
+[Collection(XdgDataHomeCollection.Name)]
 public class PlatformPathsTests
 {
     [Fact]
