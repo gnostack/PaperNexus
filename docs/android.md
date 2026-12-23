@@ -113,7 +113,10 @@ Decisions that are easy to undo by accident:
   Random stay dimmed. It is a lasting state, so it has no cross and never goes.
 - After a background slideshow change failed (the phone refused the picture, or it could not be
   read), the line shows "The slideshow could not change the wallpaper. Tap Next to try again." when
-  the tab opens, or at once if it is open. Each failed run is shown once, so closing it keeps it away
+  the tab opens, or at once if it is open. When the phone took the picture and only the settings
+  could not be saved, it says "Wallpaper changed, but your settings could not be saved. Check your
+  free space and try again.", as a failed Next does (issue #280); the tab still shows the wallpaper
+  from before. Each failed run is shown once, so closing it keeps it away
   until another run fails or the app starts again. The next change that works - a
   background one, Next, Random or set as current - takes it away. The fact is the slideshow's
   entry in `timers.json` (`BackgroundWork`, read through `IScheduledWorkFailures`).
@@ -758,7 +761,8 @@ the platform's own.
   pending intent carries the scheduled time. `SlideshowAlarmReceiver` handles it with `goAsync`:
   `BackgroundWork.RunSlideshowAsync` changes to the next picture in slideshow order (the desktop
   slideshow's rule), records the run in `timers.json` (`PaperNexus.BackgroundSlideshow`: when it
-  ran, the time it was for, whether it failed), and arms the next change at least 15 minutes
+  ran, the time it was for, whether it failed, and `WallpaperChanged: true` when the phone took the
+  picture and only the settings could not be saved), and arms the next change at least 15 minutes
   after the time this one was due (not when it ran: counted from when it ran, a change a moment
   after 12:15 put 12:30 inside the floor, and every 15 minutes became every 30; measured and fixed
   in issue #203, step 7). So 15 minutes always separate the scheduled times; a change Android
@@ -768,6 +772,12 @@ the platform's own.
   off, changes nothing. A spent alarm is always armed again, even for the same time. A last change
   due after now (the clock was set back) sets no floor; an entry without the time it was due
   counts from when it ran.
+- **A slideshow change that could not be saved** (issue #280) is a failed run, and the schedule goes
+  on. The next change starts from the old current wallpaper, so in every order but Random it sets the
+  same picture again, until a save works; Random can. What keeps `settings.json` from being saved
+  usually keeps `timers.json` from it too: the run is then known only while the process lives
+  (`JobTimerStore` keeps it in memory, and an open Current tab is told), and nothing says so after
+  Android has ended the process.
 - **Downloads** are one JobScheduler job (id 1, `DownloadJobService`): one-shot, persisted, needing a
   network, with a minimum latency up to the earliest time a source is due. `RunDownloadsAsync`
   calls `IDownloadWallpapers.DownloadDueAsync`, records the run (`PaperNexus.BackgroundDownloads`:
@@ -778,7 +788,7 @@ the platform's own.
   update (`MY_PACKAGE_REPLACED`) and a clock or time zone change. A change whose time was skipped
   by a clock change is not made up: the next one follows the new clock.
 - **The two failure lines** (`IScheduledWorkFailures`): the Current tab's "The slideshow could not
-  change the wallpaper. Tap Next to try again." and the Sources tab's "The last scheduled download
+  change the wallpaper. Tap Next to try again.", or that it changed but was not saved, and the Sources tab's "The last scheduled download
   failed for N of M sources." (see those sections).
 - `dotnet build -t:Install` of a Debug build force-stops the app after installing it, which
   cancels its alarms and job until the app is opened (measured: `pi_cancelled` in `dumpsys
@@ -795,6 +805,8 @@ Measured on the Android 16 emulator (Release, issue #203 step 5, change 3):
 | App update (`adb install -r`, twice) | The alarm and the job stayed; `MY_PACKAGE_REPLACED` started the process and planned again. |
 | Factory Reset | The new process armed the defaults (every 30 minutes) and the download job, which ran at once and then armed the next. |
 | A picture that cannot be read | The change failed (`timers.json`: `LastExecutionSucceeded: false`), the wallpaper stayed, the Current tab showed the red line; Next with the picture repaired changed the wallpaper and took the line away. |
+| The settings folder read-only (`chmod 500`; the receiver started with `am broadcast` as root; also on Android 12; issue #280) | The wallpaper changed; `timers.json` had `LastExecutionSucceeded: false` and `WallpaperChanged: true`; the tab said it changed but was not saved. The next change set the same picture. Next with the folder writable took the line away. |
+| `timers.json` cannot be saved either (a folder of that name in its place; Android 16) | The wallpaper changed and the log said the change could not be recorded; the open Current tab showed the line; after the process ended, opening the app showed none. |
 | A feed that cannot be reached (forced with `adb shell cmd jobscheduler run -f com.gnostack.papernexus 1`) | The run recorded 3 tried, 1 failed; the Sources tab showed "The last scheduled download failed for 1 of 3 sources."; the next run that worked cleared it. |
 
 **Exact timing (change 4):** with `SlideshowSettings.ExactTiming` on and exact alarms allowed,
@@ -880,6 +892,7 @@ works the same way. The decision replaced the home screen widget.
 | --- | --- |
 | The wallpaper changed | The new wallpaper; nothing else |
 | The phone refused the picture, or it could not be read | The pop-up "Could not change the wallpaper." |
+| The wallpaper changed, but the settings could not be saved | The pop-up "Wallpaper changed, but not saved." The next change starts from the old current wallpaper, so it can set the same picture again |
 | The phone forbids wallpaper changes | The pop-up "This phone does not allow apps to change the wallpaper." (the Current tab's sentence) |
 | There are no pictures yet | PaperNexus opens, as from its icon, and the Current tab downloads (its first-open work) |
 | A change is already running (another tap, the slideshow, the app's buttons) | Nothing: no second change |
@@ -923,6 +936,7 @@ Measured on the Android 16 emulator (Debug and Release, issue #203 step 6):
 | A dragged-out icon | The same, from the home screen |
 | The app open on Settings, then a tap from the home screen | The app's activity was neither recreated nor destroyed; opening the app showed Settings |
 | A truncated picture | The pop-up "Could not change the wallpaper." for about 2 s; the wallpaper stayed; Next with the picture repaired changed it |
+| The settings folder read-only (`chmod 500`; Release, also on Android 12; issue #280) | The wallpaper changed and the pop-up said "Wallpaper changed, but not saved.", whole on two lines at font scale 2.0. The first half of the app's sentence ("Wallpaper changed, but your settings could not be saved.") was cut with "…" at 2.0, on Android 16 from 1.5 |
 | `no_set_wallpaper` user restriction (as root) | The pop-up with the Current tab's sentence, on two lines with the app icon; no change |
 | No pictures (the folder moved aside) | PaperNexus opened on the Current tab, downloaded, and set the first wallpaper |
 | A tap while a slideshow change ran (clock moved past the alarm) | "AlreadyRunning"; the id went up by one |
@@ -1234,6 +1248,9 @@ until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2
 
 - The virtual phones are `papernexus-phone` (Android 16) and `papernexus-phone-12` (Android 12),
   both 1080x2400. Run one at a time.
+- With `-read-only` the emulator keeps every change (installs, settings, wallpapers) in a temporary
+  copy, so the virtual phone is as it was after shutdown (measured: its disk files' hashes were the
+  same).
 - Clean install: `adb uninstall com.gnostack.papernexus`, then install as above.
 - A Debug package installed with `adb install` does not start ("No assemblies found … Assuming
   this is part of Fast Deployment"): a Debug build keeps its assemblies outside the package and

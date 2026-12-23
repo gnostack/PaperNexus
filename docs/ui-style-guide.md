@@ -389,6 +389,9 @@ catch (Exception ex)
   happened: "Wallpaper changed, but your settings could not be saved. ..." Its service tells the
   halves apart by exception type (`WallpaperNotSavedException`, `DeleteNotSavedException`,
   `NextWallpaperNotSetException`).
+- **The phone's long-press pop-up** says only what happened, in few words and without what to do
+  ("Wallpaper changed, but not saved."), because Android cuts a pop-up after two lines. Its sentences
+  are the `PopUp` ones in `FailureSentences`, each beside the full one. Check a new one at font scale 2.0.
 - **A refusal the app decides itself** ("URL is required.") is not an exception and keeps its words
   where its rule is.
 - **The log entry** holds no secret and no web address's query.

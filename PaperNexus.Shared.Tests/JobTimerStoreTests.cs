@@ -86,6 +86,18 @@ public class JobTimerStoreTests : IDisposable
         Assert.Equal(context, result);
     }
 
+    // The fields only the phone's background work sets are left out of every other entry, so the
+    // desktop's file keeps its shape.
+    [Fact]
+    public async Task SaveContextAsync_AnEntryWithoutThePhonesFacts_DoesNotNameThem()
+    {
+        await new JobTimerStore(_directory).SaveContextAsync("DesktopJob", new JobExecutionContext { LastExecutionSucceeded = false, ErrorMessage = "failed" });
+
+        var entry = Newtonsoft.Json.Linq.JObject.Parse(await File.ReadAllTextAsync(TimersPath))["DesktopJob"]!;
+        var names = entry.Children<Newtonsoft.Json.Linq.JProperty>().Select(p => p.Name);
+        Assert.Equal(["StartedAt", "FinishedAt", "Duration", "LastExecutionSucceeded", "ErrorMessage"], names);
+    }
+
     // The store writes timers.json in the host's data folder and nowhere else.
     [Fact]
     public async Task SaveContextAsync_WritesTimersJsonInTheDataFolder()

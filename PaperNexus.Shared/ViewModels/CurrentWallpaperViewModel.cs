@@ -98,6 +98,10 @@ public partial class CurrentWallpaperViewModel : ObservableObject, IDisposable
     // the person has closed it.
     private DateTimeOffset? _slideshowFailureTold;
 
+    // What the line says for that run. Null once a change made here has failed: that can say the
+    // same words, and they are then the person's own failure, which the slideshow never takes away.
+    private string? _slideshowFailureLine;
+
     public CurrentWallpaperViewModel(
         ISettingsStore settingsStore,
         IWallpaperLibrary library,
@@ -395,6 +399,7 @@ public partial class CurrentWallpaperViewModel : ObservableObject, IDisposable
         catch (Exception ex)
         {
             _logger.LogError(ex, "Changing the wallpaper failed.");
+            _slideshowFailureLine = null;
             Status.ShowFailure(sentence(ex));
             return true;
         }
@@ -483,7 +488,8 @@ public partial class CurrentWallpaperViewModel : ObservableObject, IDisposable
         }
     }
 
-    // A failed background slideshow change shows on the line and stays as every failure does; the
+    // A failed background slideshow change shows on the line, in the words for whether the phone had
+    // already changed (issue #280), and stays as every failure does; the
     // next change that works takes it away too (IScheduledWorkFailures, issue #203 step 5).
     private async Task ShowSlideshowFailureAsync()
     {
@@ -491,20 +497,22 @@ public partial class CurrentWallpaperViewModel : ObservableObject, IDisposable
             return;
         try
         {
-            var failedAt = await _scheduledFailures.SlideshowChangeFailedAtAsync();
-            if (failedAt is null)
+            var failure = await _scheduledFailures.SlideshowChangeFailureAsync();
+            if (failure is null)
             {
-                Status.Clear(SlideshowFailedText);
+                Status.Clear(_slideshowFailureLine);
+                _slideshowFailureLine = null;
                 _slideshowFailureTold = null;
                 return;
             }
 
             // Changed is raised for the downloads too, so this can be the run already told. On a
             // phone that forbids changes, the lasting line says why.
-            if (_slideshowFailureTold == failedAt || !IsSwitchingAllowed)
+            if (_slideshowFailureTold == failure.StartedAt || !IsSwitchingAllowed)
                 return;
-            _slideshowFailureTold = failedAt;
-            Status.ShowFailure(SlideshowFailedText);
+            _slideshowFailureTold = failure.StartedAt;
+            _slideshowFailureLine = failure.WallpaperChanged ? FailureSentences.WallpaperChangedNotSaved : SlideshowFailedText;
+            Status.ShowFailure(_slideshowFailureLine);
         }
         catch (Exception ex)
         {

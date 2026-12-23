@@ -32,6 +32,10 @@ public interface IExactTimingPermission
 // next, so a failure the person has closed is not shown again for the same run.
 public sealed record ScheduledDownloadFailure(DownloadOutcome Outcome, DateTimeOffset StartedAt);
 
+// A background slideshow change that failed. WallpaperChanged is true when the device took the new
+// wallpaper and only the settings could not be saved. StartedAt tells one failed run from the next.
+public sealed record SlideshowChangeFailure(bool WallpaperChanged, DateTimeOffset StartedAt);
+
 // What the scheduled background work last left wrong, for the tab where that work lives to say
 // so the next time it opens: the Current tab for a slideshow change, the Sources tab for a
 // scheduled download.
@@ -40,9 +44,9 @@ public interface IScheduledWorkFailures
     // Raised, on a background thread, when either fact changes, and for each run that fails.
     public event Action? Changed;
 
-    // When the last background slideshow change started, if it failed and no change has worked
-    // since; otherwise null. The start tells one failed run from the next, as a download's does.
-    public Task<DateTimeOffset?> SlideshowChangeFailedAtAsync();
+    // The last background slideshow change, if it failed and no change has worked since;
+    // otherwise null.
+    public Task<SlideshowChangeFailure?> SlideshowChangeFailureAsync();
 
     // The last scheduled download run when some of its sources failed, or null when the last
     // run worked (or none ran).

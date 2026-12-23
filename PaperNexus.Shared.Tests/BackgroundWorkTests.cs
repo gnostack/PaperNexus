@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using PaperNexus.Core;
 using PaperNexus.ViewModels;
@@ -35,9 +36,9 @@ public class BackgroundWorkTests : IDisposable
     private readonly SettablePermission _exactTiming = new();
     private readonly FakeWallpaperApplier _applier = new();
 
-    private BackgroundWork Create(IBackgroundScheduler? scheduler = null, JobTimerStore? timers = null) =>
+    private BackgroundWork Create(IBackgroundScheduler? scheduler = null, JobTimerStore? timers = null, ILogger<BackgroundWork>? logger = null) =>
         new(_store, timers ?? Timers(), _switcher, _downloader, TestSettingRules.Phone, _applier,
-            NullLogger<BackgroundWork>.Instance, scheduler ?? _scheduler, _clock, TimeZoneInfo.Utc, _exactTiming);
+            logger ?? NullLogger<BackgroundWork>.Instance, scheduler ?? _scheduler, _clock, TimeZoneInfo.Utc, _exactTiming);
 
     // --- Exact timing ---
 
@@ -260,7 +261,7 @@ public class BackgroundWorkTests : IDisposable
         await work.RunSlideshowAsync(At(12, 30));
 
         Assert.Equal(1, _switcher.Nexts);
-        Assert.Null(await work.SlideshowChangeFailedAtAsync());
+        Assert.Null(await work.SlideshowChangeFailureAsync());
         var recorded = await Timers().LoadContextAsync(BackgroundWork.SlideshowJobName);
         Assert.Equal(At(12, 30), recorded.ScheduledFor);
         Assert.Equal((At(13, 0), false), _scheduler.Slideshow[^1]);
@@ -396,7 +397,7 @@ public class BackgroundWorkTests : IDisposable
 
         await work.RunSlideshowAsync(At(12, 30));
 
-        Assert.Equal(_clock.Now, await work.SlideshowChangeFailedAtAsync());
+        Assert.Equal(new SlideshowChangeFailure(WallpaperChanged: false, _clock.Now), await work.SlideshowChangeFailureAsync());
         Assert.Equal(1, changes);
 
         // The person taps Next and it works
@@ -404,7 +405,7 @@ public class BackgroundWorkTests : IDisposable
         await _switcher.SwitchToNextAsync();
 
         await WaitUntil(() => Volatile.Read(ref changes) == 2);
-        Assert.Null(await work.SlideshowChangeFailedAtAsync());
+        Assert.Null(await work.SlideshowChangeFailureAsync());
     }
 
     // The person may have closed the first one's line, so the second is told too (issue #278).
@@ -417,13 +418,76 @@ public class BackgroundWorkTests : IDisposable
         _switcher.Refuses = true;
         _clock.Now = At(12, 30);
         await work.RunSlideshowAsync(At(12, 30));
-        Assert.Equal(At(12, 30), await work.SlideshowChangeFailedAtAsync());
+        Assert.Equal(new SlideshowChangeFailure(WallpaperChanged: false, At(12, 30)), await work.SlideshowChangeFailureAsync());
 
         _clock.Now = At(13, 0);
         await work.RunSlideshowAsync(At(13, 0));
 
         Assert.Equal(2, changes);
-        Assert.Equal(At(13, 0), await work.SlideshowChangeFailedAtAsync());
+        Assert.Equal(new SlideshowChangeFailure(WallpaperChanged: false, At(13, 0)), await work.SlideshowChangeFailureAsync());
+    }
+
+    // The phone shows the new wallpaper and only the save failed (issue #280): still a failed run,
+    // and its time counts as handled.
+    [Fact]
+    public async Task AChangeThatWasNotSaved_IsAFailureThatChangedTheWallpaper_UntilAChangeWorks()
+    {
+        var work = Create();
+        await work.StartAsync(CancellationToken.None);
+        _clock.Now = At(12, 30);
+        _switcher.NotSaved = true;
+
+        await work.RunSlideshowAsync(At(12, 30));
+
+        var expected = new SlideshowChangeFailure(WallpaperChanged: true, At(12, 30));
+        Assert.Equal(expected, await work.SlideshowChangeFailureAsync());
+        // A process started later reads the same from the file
+        var recorded = await Timers().LoadContextAsync(BackgroundWork.SlideshowJobName);
+        Assert.False(recorded.LastExecutionSucceeded);
+        Assert.Equal(At(12, 30), recorded.ScheduledFor);
+        Assert.Equal(expected, await Create().SlideshowChangeFailureAsync());
+        Assert.Equal((At(13, 0), false), _scheduler.Slideshow[^1]);
+
+        // The person taps Next and it works
+        _switcher.NotSaved = false;
+        await _switcher.SwitchToNextAsync();
+
+        await WaitUntil(() => work.SlideshowChangeFailureAsync().Result is null);
+        await WaitUntil(() => !File.ReadAllText(Path.Combine(_timerDir, JobTimerStore.FileName)).Contains("WallpaperChanged"));
+    }
+
+    // timers.json cannot be saved either: the fact lasts as long as the process, an open Current
+    // tab is told, and the log says why.
+    [Fact]
+    public async Task AChangeThatCannotBeRecordedEither_IsStillTold_WhileTheProcessLives()
+    {
+        var file = Path.Combine(_timerDir, "a-file");
+        await File.WriteAllTextAsync(file, string.Empty);
+        var logger = new RecordingLogger<BackgroundWork>();
+        var work = Create(timers: new JobTimerStore(Path.Combine(file, "not-a-folder")), logger: logger);
+        var changes = 0;
+        work.Changed += () => changes++;
+        _switcher.NotSaved = true;
+        _clock.Now = At(12, 30);
+
+        await work.RunSlideshowAsync(At(12, 30));
+
+        Assert.Equal(1, changes);
+        Assert.Equal(new SlideshowChangeFailure(WallpaperChanged: true, At(12, 30)), await work.SlideshowChangeFailureAsync());
+        Assert.Equal((At(13, 0), false), _scheduler.Slideshow[^1]);
+        var entry = Assert.Single(logger.Entries, e => e.StartsWith("Error | The background slideshow change could not be recorded."));
+        Assert.Contains(nameof(JobTimerStore.SaveContextAsync), entry);
+    }
+
+    // An entry written before the field existed.
+    [Fact]
+    public async Task AFailedEntryWithoutTheField_IsAChangeThatDidNotHappen()
+    {
+        var json = $$$"""{"{{{BackgroundWork.SlideshowJobName}}}":{"StartedAt":"2026-11-19T12:00:00+00:00","FinishedAt":"2026-11-19T12:00:01+00:00","Duration":"00:00:01","LastExecutionSucceeded":false,"ErrorMessage":"refused"}}""";
+        await File.WriteAllTextAsync(Path.Combine(_timerDir, JobTimerStore.FileName), json);
+        var work = Create();
+
+        Assert.Equal(new SlideshowChangeFailure(WallpaperChanged: false, At(12, 0)), await work.SlideshowChangeFailureAsync());
     }
 
     [Fact]
@@ -446,7 +510,7 @@ public class BackgroundWorkTests : IDisposable
 
         await work.RunSlideshowAsync(At(12, 30));
 
-        Assert.Null(await work.SlideshowChangeFailedAtAsync());
+        Assert.Null(await work.SlideshowChangeFailureAsync());
     }
 
     // --- A scheduled download run ---
@@ -545,6 +609,22 @@ public class BackgroundWorkTests : IDisposable
         Assert.Equal(ShortcutChangeOutcome.Failed, outcome);
         Assert.Equal("Could not change the wallpaper.", ShortcutSentence.For(outcome));
         // The pop-up says it at once; no screen reads it later
+        Assert.False(File.Exists(Path.Combine(_timerDir, JobTimerStore.FileName)));
+    }
+
+    // The phone shows the new wallpaper, so the pop-up may not say it did not change (issue #280).
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AMenuEntryThatChangedButWasNotSaved_SaysBoth_AndRecordsNothing(bool random)
+    {
+        _switcher.NotSaved = true;
+        var work = Create();
+
+        var outcome = await work.RunShortcutChangeAsync(random);
+
+        Assert.Equal(ShortcutChangeOutcome.ChangedNotSaved, outcome);
+        Assert.Equal("Wallpaper changed, but not saved.", ShortcutSentence.For(outcome));
         Assert.False(File.Exists(Path.Combine(_timerDir, JobTimerStore.FileName)));
     }
 
@@ -652,6 +732,8 @@ public class BackgroundWorkTests : IDisposable
         public event Action<string>? WallpaperChanged;
 
         public bool Refuses { get; set; }
+        // The device takes the wallpaper but the settings cannot be saved
+        public bool NotSaved { get; set; }
         public bool HasPictures { get; set; } = true;
         // How many switches were asked for (Next, Random and set as current), and how many of
         // them were Random
@@ -687,6 +769,8 @@ public class BackgroundWorkTests : IDisposable
                 return null;
             if (Refuses)
                 throw new WallpaperRefusedException("/pictures/lake.png");
+            if (NotSaved)
+                throw new WallpaperNotSavedException(new IOException("The disk is full."));
             WallpaperChanged?.Invoke("/pictures/lake.png");
             return "/pictures/lake.png";
         }

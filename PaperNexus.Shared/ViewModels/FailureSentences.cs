@@ -33,7 +33,12 @@ public static class FailureSentences
 
     // --- Wallpapers ---
 
+    // The phone's long-press pop-up shows the PopUp ones: shorter, and without what to do, because
+    // Android cuts a pop-up after two lines, also at the largest font size (docs/android.md,
+    // "Long-press menu").
+    public const string WallpaperNotChangedPopUp = "Could not change the wallpaper.";
     public const string WallpaperNotChanged = "Could not change the wallpaper. Try again.";
+    public const string WallpaperChangedNotSavedPopUp = "Wallpaper changed, but not saved.";
     public const string WallpaperChangedNotSaved = "Wallpaper changed, but your settings could not be saved." + CheckSpace;
     public const string WallpaperNotDeleted = "Could not delete the wallpaper. Try again.";
     public const string WallpaperDeletedNotSaved = "Wallpaper deleted, but your settings could not be saved." + CheckSpace;
