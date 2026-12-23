@@ -113,7 +113,10 @@ Decisions that are easy to undo by accident:
   Random stay dimmed. It is a lasting state, so it has no cross and never goes.
 - After a background slideshow change failed (the phone refused the picture, or it could not be
   read), the line shows "The slideshow could not change the wallpaper. Tap Next to try again." when
-  the tab opens, or at once if it is open. Each failed run is shown once, so closing it keeps it away
+  the tab opens, or at once if it is open. When the phone took the picture and only the settings
+  could not be saved, it says "Wallpaper changed, but your settings could not be saved. Check your
+  free space and try again.", as a failed Next does (issue #280); the tab still shows the wallpaper
+  from before. Each failed run is shown once, so closing it keeps it away
   until another run fails or the app starts again. The next change that works - a
   background one, Next, Random or set as current - takes it away. The fact is the slideshow's
   entry in `timers.json` (`BackgroundWork`, read through `IScheduledWorkFailures`).
@@ -758,7 +761,8 @@ the platform's own.
   pending intent carries the scheduled time. `SlideshowAlarmReceiver` handles it with `goAsync`:
   `BackgroundWork.RunSlideshowAsync` changes to the next picture in slideshow order (the desktop
   slideshow's rule), records the run in `timers.json` (`PaperNexus.BackgroundSlideshow`: when it
-  ran, the time it was for, whether it failed), and arms the next change at least 15 minutes
+  ran, the time it was for, whether it failed, and `WallpaperChanged: true` when the phone took the
+  picture and only the settings could not be saved), and arms the next change at least 15 minutes
   after the time this one was due (not when it ran: counted from when it ran, a change a moment
   after 12:15 put 12:30 inside the floor, and every 15 minutes became every 30; measured and fixed
   in issue #203, step 7). So 15 minutes always separate the scheduled times; a change Android
@@ -768,6 +772,12 @@ the platform's own.
   off, changes nothing. A spent alarm is always armed again, even for the same time. A last change
   due after now (the clock was set back) sets no floor; an entry without the time it was due
   counts from when it ran.
+- **A slideshow change that could not be saved** (issue #280) is a failed run, and the schedule goes
+  on. The next change starts from the old current wallpaper, so in every order but Random it sets the
+  same picture again, until a save works; Random can. What keeps `settings.json` from being saved
+  usually keeps `timers.json` from it too: the run is then known only while the process lives
+  (`JobTimerStore` keeps it in memory, and an open Current tab is told), and nothing says so after
+  Android has ended the process.
 - **Downloads** are one JobScheduler job (id 1, `DownloadJobService`): one-shot, persisted, needing a
   network, with a minimum latency up to the earliest time a source is due. `RunDownloadsAsync`
   calls `IDownloadWallpapers.DownloadDueAsync`, records the run (`PaperNexus.BackgroundDownloads`:
@@ -778,7 +788,7 @@ the platform's own.
   update (`MY_PACKAGE_REPLACED`) and a clock or time zone change. A change whose time was skipped
   by a clock change is not made up: the next one follows the new clock.
 - **The two failure lines** (`IScheduledWorkFailures`): the Current tab's "The slideshow could not
-  change the wallpaper. Tap Next to try again." and the Sources tab's "The last scheduled download
+  change the wallpaper. Tap Next to try again.", or that it changed but was not saved, and the Sources tab's "The last scheduled download
   failed for N of M sources." (see those sections).
 - `dotnet build -t:Install` of a Debug build force-stops the app after installing it, which
   cancels its alarms and job until the app is opened (measured: `pi_cancelled` in `dumpsys
