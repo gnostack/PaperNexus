@@ -68,6 +68,13 @@ public static class FailureSentences
     // --- The device ---
 
     public const string BrowserNotOpened = "Could not open the browser. Check that one is installed.";
+    public const string WallpaperNotOpened = "Could not open the wallpaper. Check that you have an app for pictures.";
+
+    // Every step of an update, from asking for the latest version to starting the new one.
+    public const string AppNotUpdated = "Could not update PaperNexus. Check your connection and try again.";
+
+    // The folder window did not open, or the folder chosen in it is not one on this computer.
+    public const string FolderNotChosen = "Could not choose the folder. Type it in the box instead.";
     public const string FolderNotOpened = "Could not open the folder. Check that it still exists.";
 
     // The restart can fail after the data is gone, so it does not say nothing was reset.

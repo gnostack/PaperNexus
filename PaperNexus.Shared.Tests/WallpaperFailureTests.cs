@@ -217,30 +217,6 @@ public sealed class WallpaperFailureTests : IDisposable
         Assert.Equal("Could not list your wallpapers. Close PaperNexus and open it again.", gallery.Status.Message);
     }
 
-    // Saves as the real store does until its count runs out; then every save fails.
-    private sealed class FailingStore(ISettingsStore inner) : ISettingsStore
-    {
-        // How many more saves work, or null for all of them.
-        public int? UpdatesBeforeFailing { get; set; }
-
-        public event Action<WallpaperNexusSettings>? Saved
-        {
-            add => inner.Saved += value;
-            remove => inner.Saved -= value;
-        }
-
-        public Task<WallpaperNexusSettings> LoadAsync() => inner.LoadAsync();
-
-        public Task<WallpaperNexusSettings> UpdateAsync(Action<WallpaperNexusSettings> change)
-        {
-            if (UpdatesBeforeFailing == 0)
-                throw new UnauthorizedAccessException("UnauthorizedAccess_IODenied_Path, /data/files/.settings.tmp");
-            if (UpdatesBeforeFailing is not null)
-                UpdatesBeforeFailing--;
-            return inner.UpdateAsync(change);
-        }
-    }
-
     private sealed class Applier : IWallpaperApplier
     {
         public bool Refuses { get; set; }
