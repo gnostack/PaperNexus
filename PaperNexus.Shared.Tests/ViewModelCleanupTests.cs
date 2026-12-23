@@ -8,14 +8,14 @@ namespace PaperNexus.Tests;
 public class ViewModelCleanupTests : IAsyncLifetime, IDisposable
 {
     private readonly string _wallpaperDir;
-    private readonly SettingsStore _store;
+    private readonly TestSettingsStore _store;
     private readonly TestDataFolder _data = new();
 
     public ViewModelCleanupTests()
     {
         _wallpaperDir = Path.Combine(Path.GetTempPath(), $"PaperNexus_VM_{Guid.NewGuid():N}");
         Directory.CreateDirectory(_wallpaperDir);
-        _store = TestHelpers.CreateSettingsStore();
+        _store = new TestSettingsStore();
     }
 
     public Task InitializeAsync() => Task.CompletedTask;
@@ -31,7 +31,7 @@ public class ViewModelCleanupTests : IAsyncLifetime, IDisposable
     {
         try { if (Directory.Exists(_wallpaperDir)) Directory.Delete(_wallpaperDir, true); }
         catch { }
-        TestHelpers.DeleteSettingsStore(_store);
+        _store.Dispose();
         _data.Dispose();
     }
 

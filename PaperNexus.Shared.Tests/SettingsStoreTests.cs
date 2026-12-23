@@ -9,16 +9,16 @@ namespace PaperNexus.Tests;
 // with the desktop host's tests, because the host decides where the real file is.
 public class SettingsStoreTests : IDisposable
 {
-    private readonly SettingsStore _store;
+    private readonly TestSettingsStore _store;
 
     public SettingsStoreTests()
     {
-        _store = TestHelpers.CreateSettingsStore();
+        _store = new TestSettingsStore();
     }
 
     public void Dispose()
     {
-        TestHelpers.DeleteSettingsStore(_store);
+        _store.Dispose();
     }
 
     [Fact]
@@ -197,16 +197,16 @@ public class SettingsStoreTests : IDisposable
 // Tests for EasterEggProgress recording through an injected store.
 public class EasterEggProgressTests : IDisposable
 {
-    private readonly SettingsStore _store;
+    private readonly TestSettingsStore _store;
 
     public EasterEggProgressTests()
     {
-        _store = TestHelpers.CreateSettingsStore();
+        _store = new TestSettingsStore();
     }
 
     public void Dispose()
     {
-        TestHelpers.DeleteSettingsStore(_store);
+        _store.Dispose();
     }
 
     [Fact]

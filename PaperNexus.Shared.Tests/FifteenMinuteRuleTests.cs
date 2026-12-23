@@ -10,9 +10,9 @@ namespace PaperNexus.Tests;
 // sentence when stored, nothing rewritten; the desktop keeps seconds, its ranges and any cron.
 public class FifteenMinuteRuleTests : IDisposable
 {
-    private readonly SettingsStore _store = TestHelpers.CreateSettingsStore();
+    private readonly TestSettingsStore _store = new();
 
-    public void Dispose() => TestHelpers.DeleteSettingsStore(_store);
+    public void Dispose() => _store.Dispose();
 
     private async Task<(SlideshowSettingsViewModel Group, List<SettingsStatus> Reports)> LoadAsync(IDeviceSettingRules rules)
     {

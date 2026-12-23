@@ -10,10 +10,10 @@ namespace PaperNexus.Tests;
 // rows following changes made anywhere.
 public class SourcesViewModelTests : IDisposable
 {
-    private readonly SettingsStore _store = TestHelpers.CreateSettingsStore();
+    private readonly TestSettingsStore _store = new();
     private readonly FakeDownloader _downloader = new();
 
-    public void Dispose() => TestHelpers.DeleteSettingsStore(_store);
+    public void Dispose() => _store.Dispose();
 
     private async Task<WallpaperSources> SourcesAsync(params WallpaperSource[] sources)
     {

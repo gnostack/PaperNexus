@@ -107,17 +107,6 @@ internal static class TestHelpers
         bitmap.Encode(file, format, quality);
     }
 
-    // A settings store rooted in its own new temporary directory. Tests never use the
-    // production store, so no test can read, write or delete the real settings.json.
-    // Its default download folder is a "Downloads" folder beside the settings, which no test
-    // creates unless it means to.
-    internal static SettingsStore CreateSettingsStore()
-    {
-        var directory = Path.Combine(Path.GetTempPath(), $"PaperNexus_Settings_{Guid.NewGuid():N}");
-        Directory.CreateDirectory(directory);
-        return new SettingsStore(directory, Path.Combine(directory, "Downloads"));
-    }
-
     // A settings view model wired to the given store and to do-nothing host services, so no
     // test opens a browser or file manager. The background services stay unregistered unless a
     // test gives one.
@@ -233,15 +222,7 @@ internal static class TestHelpers
         list.SearchApplied -= OnApplied;
     }
 
-    // Removes the temporary directory a test store was rooted in.
-    internal static void DeleteSettingsStore(SettingsStore store)
-    {
-        var directory = Path.GetDirectoryName(store.FilePath);
-        try { if (Directory.Exists(directory)) Directory.Delete(directory, true); }
-        catch { }
-    }
-
-    internal static async Task WriteSettingsAsync(SettingsStore store, string wallpaperFolder, string currentWallpaperPath = "")
+    internal static async Task WriteSettingsAsync(TestSettingsStore store, string wallpaperFolder, string currentWallpaperPath = "")
     {
         var settings = new WallpaperNexusSettings
         {

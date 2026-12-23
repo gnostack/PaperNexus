@@ -6,6 +6,7 @@ namespace PaperNexus.Tests;
 // Verifies the launcher paths and identity that let a pinned dock entry survive the app
 // closing. Nothing here writes to the real applications or icon directories: the tests
 // redirect XDG_DATA_HOME to a temporary directory.
+[Collection(XdgDataHomeCollection.Name)]
 public class DesktopEntryTests : IDisposable
 {
     private readonly string _dataHome;

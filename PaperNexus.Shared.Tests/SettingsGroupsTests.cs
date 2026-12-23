@@ -11,19 +11,20 @@ namespace PaperNexus.Tests;
 
 // The settings groups both devices' settings screens use: each shows and saves only its own
 // settings, applies the desktop's rules for them, and reports each save for the status line.
+[Collection(VersionMessageCollection.Name)]
 public class SettingsGroupsTests : IDisposable
 {
-    private readonly SettingsStore _store;
+    private readonly TestSettingsStore _store;
     private readonly TestDataFolder _data = new();
 
     public SettingsGroupsTests()
     {
-        _store = TestHelpers.CreateSettingsStore();
+        _store = new TestSettingsStore();
     }
 
     public void Dispose()
     {
-        TestHelpers.DeleteSettingsStore(_store);
+        _store.Dispose();
         _data.Dispose();
     }
 

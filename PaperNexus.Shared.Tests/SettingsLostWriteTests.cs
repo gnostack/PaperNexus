@@ -15,21 +15,21 @@ namespace PaperNexus.Tests;
 public class SettingsLostWriteTests : IDisposable
 {
     private readonly string _wallpaperDir;
-    private readonly SettingsStore _store;
+    private readonly TestSettingsStore _store;
     private readonly TestDataFolder _data = new();
 
     public SettingsLostWriteTests()
     {
         _wallpaperDir = Path.Combine(Path.GetTempPath(), $"PaperNexus_LostWrite_{Guid.NewGuid():N}");
         Directory.CreateDirectory(_wallpaperDir);
-        _store = TestHelpers.CreateSettingsStore();
+        _store = new TestSettingsStore();
     }
 
     public void Dispose()
     {
         try { if (Directory.Exists(_wallpaperDir)) Directory.Delete(_wallpaperDir, true); }
         catch { }
-        TestHelpers.DeleteSettingsStore(_store);
+        _store.Dispose();
         _data.Dispose();
     }
 

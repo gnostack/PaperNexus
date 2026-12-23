@@ -11,7 +11,7 @@ namespace PaperNexus.Tests;
 public class PictureListViewModelTests : IDisposable
 {
     private readonly string _folder;
-    private readonly SettingsStore _store;
+    private readonly TestSettingsStore _store;
     private readonly TestDataFolder _data = new();
     private readonly GatedSwitcher _switcher;
     private readonly WallpaperLibrary _library;
@@ -26,7 +26,7 @@ public class PictureListViewModelTests : IDisposable
     {
         _folder = Path.Combine(Path.GetTempPath(), $"PaperNexus_Lists_{Guid.NewGuid():N}");
         Directory.CreateDirectory(_folder);
-        _store = TestHelpers.CreateSettingsStore();
+        _store = new TestSettingsStore();
         var realSwitcher = TestHelpers.CreateSwitcher(_store, _data);
         _switcher = new GatedSwitcher(realSwitcher);
         _library = new WallpaperLibrary(_store, _switcher);
@@ -36,7 +36,7 @@ public class PictureListViewModelTests : IDisposable
     {
         try { if (Directory.Exists(_folder)) Directory.Delete(_folder, true); }
         catch { }
-        TestHelpers.DeleteSettingsStore(_store);
+        _store.Dispose();
         _data.Dispose();
     }
 

@@ -11,7 +11,7 @@ public class WallpaperConfigStatusTests : IDisposable
     private const string NotAdded = "✗ Could not add the wallpaper to your favorites. Check your free space and try again.";
 
     private readonly string _folder;
-    private readonly SettingsStore _realStore;
+    private readonly TestSettingsStore _realStore;
     private readonly TestDataFolder _data = new();
     private readonly FailingStore _store;
     private readonly GatedDownloads _downloads = new();
@@ -21,7 +21,7 @@ public class WallpaperConfigStatusTests : IDisposable
     {
         _folder = Path.Combine(Path.GetTempPath(), $"PaperNexus_Status_{Guid.NewGuid():N}");
         Directory.CreateDirectory(_folder);
-        _realStore = TestHelpers.CreateSettingsStore();
+        _realStore = new TestSettingsStore();
         _store = new FailingStore(_realStore);
     }
 
@@ -29,7 +29,7 @@ public class WallpaperConfigStatusTests : IDisposable
     {
         try { Directory.Delete(_folder, true); }
         catch { }
-        TestHelpers.DeleteSettingsStore(_realStore);
+        _realStore.Dispose();
         _data.Dispose();
     }
 

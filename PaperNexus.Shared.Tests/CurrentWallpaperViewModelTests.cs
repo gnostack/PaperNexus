@@ -11,7 +11,7 @@ namespace PaperNexus.Tests;
 public class CurrentWallpaperViewModelTests : IDisposable
 {
     private readonly string _wallpaperDir;
-    private readonly SettingsStore _store;
+    private readonly TestSettingsStore _store;
     private readonly FakeSwitcher _switcher;
     private readonly FakeDownloader _downloader;
     private readonly FakeWallpaperApplier _applier = new();
@@ -26,7 +26,7 @@ public class CurrentWallpaperViewModelTests : IDisposable
     {
         _wallpaperDir = Path.Combine(Path.GetTempPath(), $"PaperNexus_Current_{Guid.NewGuid():N}");
         Directory.CreateDirectory(_wallpaperDir);
-        _store = TestHelpers.CreateSettingsStore();
+        _store = new TestSettingsStore();
         _switcher = new FakeSwitcher(_store, _wallpaperDir);
         _downloader = new FakeDownloader(_wallpaperDir);
         _library = new WallpaperLibrary(_store, _switcher);
@@ -36,7 +36,7 @@ public class CurrentWallpaperViewModelTests : IDisposable
     {
         try { if (Directory.Exists(_wallpaperDir)) Directory.Delete(_wallpaperDir, true); }
         catch { }
-        TestHelpers.DeleteSettingsStore(_store);
+        _store.Dispose();
     }
 
     private CurrentWallpaperViewModel CreateViewModel(IScheduledWorkFailures? failures = null)

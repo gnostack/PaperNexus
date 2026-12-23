@@ -15,7 +15,7 @@ public class DownloadScheduleTests : IDisposable
 {
     private readonly string _downloadDir = Path.Combine(Path.GetTempPath(), $"PaperNexus_DueRun_{Guid.NewGuid():N}");
     private readonly string _timerDir = Path.Combine(Path.GetTempPath(), $"PaperNexus_Timers_{Guid.NewGuid():N}");
-    private readonly SettingsStore _store = TestHelpers.CreateSettingsStore();
+    private readonly TestSettingsStore _store = new();
 
     public DownloadScheduleTests()
     {
@@ -29,7 +29,7 @@ public class DownloadScheduleTests : IDisposable
         catch { }
         try { if (Directory.Exists(_timerDir)) Directory.Delete(_timerDir, true); }
         catch { }
-        TestHelpers.DeleteSettingsStore(_store);
+        _store.Dispose();
     }
 
     // --- DownloadDueAsync ---

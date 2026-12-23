@@ -13,7 +13,7 @@ public class BackgroundWorkTests : IDisposable
 {
     private static readonly DateTimeOffset Now = new(2026, 11, 19, 12, 7, 0, TimeSpan.Zero);
 
-    private readonly SettingsStore _store = TestHelpers.CreateSettingsStore();
+    private readonly TestSettingsStore _store = new();
     private readonly string _timerDir = Path.Combine(Path.GetTempPath(), $"PaperNexus_BackgroundTimers_{Guid.NewGuid():N}");
     private readonly RecordingScheduler _scheduler = new();
     private readonly ScriptedSwitcher _switcher = new();
@@ -27,7 +27,7 @@ public class BackgroundWorkTests : IDisposable
 
     public void Dispose()
     {
-        TestHelpers.DeleteSettingsStore(_store);
+        _store.Dispose();
         try { Directory.Delete(_timerDir, true); } catch { }
     }
 

@@ -157,6 +157,7 @@ public class EasterEggAnimationTests
     }
 }
 
+[Collection(VersionMessageCollection.Name)]
 public class EasterEggShowTests
 {
     [Fact]

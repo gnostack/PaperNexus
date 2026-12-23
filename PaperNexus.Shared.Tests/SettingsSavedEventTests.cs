@@ -8,9 +8,9 @@ namespace PaperNexus.Tests;
 // failed.
 public class SettingsSavedEventTests : IDisposable
 {
-    private readonly SettingsStore _store = TestHelpers.CreateSettingsStore();
+    private readonly TestSettingsStore _store = new();
 
-    public void Dispose() => TestHelpers.DeleteSettingsStore(_store);
+    public void Dispose() => _store.Dispose();
 
     [Fact]
     public async Task AnUpdate_RaisesSavedOnce_WithTheSettingsAsWritten()

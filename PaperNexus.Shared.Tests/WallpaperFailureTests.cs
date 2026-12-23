@@ -15,7 +15,7 @@ public sealed class WallpaperFailureTests : IDisposable
     private const string DeletedNextNotSet = "Wallpaper deleted, but the next one could not be set. Use Next to try again.";
 
     private readonly string _folder = Directory.CreateTempSubdirectory("PaperNexus_Failures_").FullName;
-    private readonly SettingsStore _realStore = TestHelpers.CreateSettingsStore();
+    private readonly TestSettingsStore _realStore = new();
     private readonly TestDataFolder _data = new();
     private readonly FailingStore _store;
     private readonly Applier _applier = new();
@@ -33,7 +33,7 @@ public sealed class WallpaperFailureTests : IDisposable
     {
         try { Directory.Delete(_folder, true); }
         catch { }
-        TestHelpers.DeleteSettingsStore(_realStore);
+        _realStore.Dispose();
         _data.Dispose();
     }
 

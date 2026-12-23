@@ -9,9 +9,9 @@ namespace PaperNexus.Tests;
 // and testing a feed.
 public class WallpaperSourcesTests : IDisposable
 {
-    private readonly SettingsStore _store = TestHelpers.CreateSettingsStore();
+    private readonly TestSettingsStore _store = new();
 
-    public void Dispose() => TestHelpers.DeleteSettingsStore(_store);
+    public void Dispose() => _store.Dispose();
 
     private static SourceFields Fields(
         string name = "Lakes",

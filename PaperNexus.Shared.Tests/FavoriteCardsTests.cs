@@ -8,17 +8,17 @@ namespace PaperNexus.Tests;
 // with settings.json when a favorite is added or removed.
 public class FavoriteCardsTests : IDisposable
 {
-    private readonly SettingsStore _store;
+    private readonly TestSettingsStore _store;
     private readonly TestDataFolder _data = new();
 
     public FavoriteCardsTests()
     {
-        _store = TestHelpers.CreateSettingsStore();
+        _store = new TestSettingsStore();
     }
 
     public void Dispose()
     {
-        TestHelpers.DeleteSettingsStore(_store);
+        _store.Dispose();
         _data.Dispose();
     }
 

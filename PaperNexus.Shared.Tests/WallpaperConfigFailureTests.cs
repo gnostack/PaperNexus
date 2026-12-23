@@ -12,7 +12,7 @@ public sealed class WallpaperConfigFailureTests : IDisposable
     private const string Detail = "UnauthorizedAccess_IODenied_Path, /home/someone/.settings.tmp";
     private const string CheckSpace = " Check your free space and try again.";
 
-    private readonly SettingsStore _realStore = TestHelpers.CreateSettingsStore();
+    private readonly TestSettingsStore _realStore = new();
     private readonly TestDataFolder _data = new();
     private readonly FailingStore _store;
     private readonly RecordingLogger<WallpaperConfigViewModel> _logger = new();
@@ -25,7 +25,7 @@ public sealed class WallpaperConfigFailureTests : IDisposable
 
     public void Dispose()
     {
-        TestHelpers.DeleteSettingsStore(_realStore);
+        _realStore.Dispose();
         _data.Dispose();
     }
 

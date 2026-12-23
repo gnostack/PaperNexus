@@ -11,10 +11,10 @@ namespace PaperNexus.Tests;
 // switch off with that sentence and saves off. The desktop never shows or writes it.
 public class ExactTimingTests : IDisposable
 {
-    private readonly SettingsStore _store = TestHelpers.CreateSettingsStore();
+    private readonly TestSettingsStore _store = new();
     private readonly FakePermission _permission = new();
 
-    public void Dispose() => TestHelpers.DeleteSettingsStore(_store);
+    public void Dispose() => _store.Dispose();
 
     private async Task<(SlideshowSettingsViewModel Group, List<SettingsStatus> Reports)> LoadAsync(IDeviceSettingRules rules)
     {

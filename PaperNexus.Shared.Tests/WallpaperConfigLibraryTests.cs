@@ -10,21 +10,21 @@ namespace PaperNexus.Tests;
 public class WallpaperConfigLibraryTests : IDisposable
 {
     private readonly string _folder;
-    private readonly SettingsStore _store;
+    private readonly TestSettingsStore _store;
     private readonly TestDataFolder _data = new();
 
     public WallpaperConfigLibraryTests()
     {
         _folder = Path.Combine(Path.GetTempPath(), $"PaperNexus_Window_{Guid.NewGuid():N}");
         Directory.CreateDirectory(_folder);
-        _store = TestHelpers.CreateSettingsStore();
+        _store = new TestSettingsStore();
     }
 
     public void Dispose()
     {
         try { if (Directory.Exists(_folder)) Directory.Delete(_folder, true); }
         catch { }
-        TestHelpers.DeleteSettingsStore(_store);
+        _store.Dispose();
         _data.Dispose();
     }
 

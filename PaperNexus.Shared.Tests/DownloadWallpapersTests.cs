@@ -8,20 +8,20 @@ namespace PaperNexus.Tests;
 public class DownloadWallpapersTests : IDisposable
 {
     private readonly string _downloadDir;
-    private readonly SettingsStore _store;
+    private readonly TestSettingsStore _store;
 
     public DownloadWallpapersTests()
     {
         _downloadDir = Path.Combine(Path.GetTempPath(), $"PaperNexus_DL_{Guid.NewGuid():N}");
         Directory.CreateDirectory(_downloadDir);
-        _store = TestHelpers.CreateSettingsStore();
+        _store = new TestSettingsStore();
     }
 
     public void Dispose()
     {
         try { if (Directory.Exists(_downloadDir)) Directory.Delete(_downloadDir, true); }
         catch { }
-        TestHelpers.DeleteSettingsStore(_store);
+        _store.Dispose();
     }
 
     // An HTTP handler that answers every request with the bytes a test gives, optionally

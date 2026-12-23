@@ -9,12 +9,12 @@ namespace PaperNexus.Tests;
 // writing sources.
 public class WallpaperConfigSourcesTests : IDisposable
 {
-    private readonly SettingsStore _store = TestHelpers.CreateSettingsStore();
+    private readonly TestSettingsStore _store = new();
     private readonly TestDataFolder _data = new();
 
     public void Dispose()
     {
-        TestHelpers.DeleteSettingsStore(_store);
+        _store.Dispose();
         _data.Dispose();
     }
 
