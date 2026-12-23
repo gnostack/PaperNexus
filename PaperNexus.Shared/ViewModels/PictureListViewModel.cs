@@ -82,12 +82,14 @@ public abstract partial class PictureListViewModel : ObservableObject, IScrollPl
         {
             var pictures = await ListAsync();
             Reconcile(pictures);
+            // An earlier listing's failure is no longer true
+            Status.Clear(LoadFailedText);
         }
         catch (Exception ex)
         {
             Logger.LogError(ex, "Listing the pictures failed.");
             if (LoadFailedText is not null)
-                ShowStatus(LoadFailedText, StatusTone.Error);
+                Status.ShowFailure(LoadFailedText);
         }
         finally
         {
@@ -115,7 +117,8 @@ public abstract partial class PictureListViewModel : ObservableObject, IScrollPl
     // the line says so meanwhile, and then says what happened.
     protected async Task SetAsCurrentAsync(GalleryItem item)
     {
-        ShowStatus(SwitchingText, StatusTone.Neutral, hold: true);
+        var started = ActionStart.Now();
+        Status.Show(SwitchingText, StatusTone.Neutral, started, hold: true);
         string? result;
         try
         {
@@ -126,21 +129,18 @@ public abstract partial class PictureListViewModel : ObservableObject, IScrollPl
             // A refused or unreadable wallpaper leaves the current one in place; one that only
             // could not be saved is on the screen, and the sentence says so
             Logger.LogError(ex, "Setting {Path} as the wallpaper failed.", item.FilePath);
-            ShowStatus(FailureSentences.WallpaperChange(ex), StatusTone.Error);
+            Status.ShowFailure(FailureSentences.WallpaperChange(ex));
             return;
         }
 
         if (result is null)
         {
-            ShowStatus(FileNotFoundText, StatusTone.Error);
+            Status.ShowFailure(FileNotFoundText);
             return;
         }
 
-        ShowStatus($"Switched to: {item.DisplayName}", StatusTone.Success);
+        Status.Show($"Switched to: {item.DisplayName}", StatusTone.Success, started);
     }
-
-    // Shows a line for three seconds, replacing any earlier one; hold keeps it until the next.
-    protected void ShowStatus(string message, StatusTone tone, bool hold = false) => Status.Show(message, tone, hold);
 
     // Finds the card for a path, shown or hidden by the search, or null.
     protected GalleryItem? FindItem(string? path)

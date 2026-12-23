@@ -13,9 +13,12 @@ public interface IWallpaperApplier
     // With a canvas, the switcher draws the picture onto it with the fill style.
     public WallpaperCanvas? GetCanvas();
 
-    // Sets the processed wallpaper file. False when the device refused it.
+    // Sets the processed wallpaper file. False when the device refused it. The switcher gives every
+    // change a path the device is not set to, and deletes the previous file once this returned true.
     public bool SetWallpaper(string wallpaperPath);
 
+    // The fill style the next SetWallpaper uses. The switcher calls it before every SetWallpaper; it
+    // must not touch the picture on screen itself.
     public void ApplyFillStyle(WallpaperFillStyle style);
 }
 

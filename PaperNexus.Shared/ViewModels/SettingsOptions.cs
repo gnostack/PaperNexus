@@ -37,9 +37,15 @@ public record IntervalTypeOption(string Label, IntervalType Type, double Minimum
     public override string ToString() => Label;
 }
 
-// A line a settings group reports for the screen's status line: what happened, its tone, how
-// long it stays (milliseconds), and whether it stays until the next line instead.
-public sealed record SettingsStatus(string Text, StatusTone Tone, int DurationMs = StatusLine.DurationMs, bool Holds = false);
+// What a settings group reports for the screen's status line: what happened, its tone, when the
+// action that led to it started, and how long it stays (milliseconds; a failure stays until the
+// person acts, StatusLine). No text means an action that worked and shows its result elsewhere.
+public sealed record SettingsStatus(string? Text, StatusTone Tone, ActionStart Started, int DurationMs = StatusLine.DurationMs)
+{
+    public static SettingsStatus Failure(string text) => new(text, StatusTone.Error, ActionStart.Now());
+
+    public static SettingsStatus Worked(ActionStart started) => new(null, StatusTone.Success, started);
+}
 
 // A yes-or-no question a settings group needs answered before it acts: the window's title (the
 // desktop's dialog title) and the question.

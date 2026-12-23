@@ -89,6 +89,56 @@ public class DesktopSettingsViewModelTests : IDisposable
         Assert.Equal(StatusTone.Error, report.Tone);
     }
 
+    // The setting is saved half a second after the box changes, which used to put "Settings
+    // saved." over the failure (issue #278).
+    [Fact]
+    public async Task RunOnStartup_ItsOwnSaveLeavesTheFailureOnTheLine_AndALaterChangeTakesItAway()
+    {
+        await _store.UpdateAsync(latest => latest.RunOnStartup = true);
+        var registration = new RecordingStartupRegistration { Failure = new IOException("read-only") };
+        var group = new DesktopSettingsViewModel(_store, new IgnoringShellOpener(), NullLogger<DesktopSettingsViewModel>.Instance, registration);
+        await group.LoadAsync();
+        using var line = new StatusLine();
+        var reports = new List<SettingsStatus>();
+        group.StatusReported += line.Show;
+        group.StatusReported += reports.Add;
+
+        group.RunOnStartup = false;
+        await WaitForAsync(() => reports.Count == 2);
+
+        Assert.Equal(SettingsGroupViewModel.SavedText, reports[1].Text);
+        Assert.False((await _store.LoadAsync()).RunOnStartup);
+        Assert.Equal("Could not stop PaperNexus from starting when you sign in. Try again.", line.Message);
+
+        group.MinimizeToTray = false;
+        await WaitForAsync(() => reports.Count == 3);
+
+        Assert.Equal(SettingsGroupViewModel.SavedText, line.Message);
+    }
+
+    [Fact]
+    public void OpenFolder_ThatWorksTakesAnEarlierFailureAway()
+    {
+        var group = new DesktopSettingsViewModel(_store, new IgnoringShellOpener(), NullLogger<DesktopSettingsViewModel>.Instance)
+        {
+            Folder = "/pictures",
+        };
+        using var line = new StatusLine();
+        group.StatusReported += line.Show;
+        line.ShowFailure(FailureSentences.FolderNotOpened);
+
+        group.OpenFolderCommand.Execute(null);
+
+        Assert.False(line.IsShown);
+    }
+
+    private static async Task WaitForAsync(Func<bool> condition)
+    {
+        for (var i = 0; i < 100 && !condition(); i++)
+            await Task.Delay(50);
+        Assert.True(condition());
+    }
+
     [Fact]
     public void OpenFolder_AFailureIsReported()
     {

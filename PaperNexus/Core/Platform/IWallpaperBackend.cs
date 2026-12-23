@@ -1,7 +1,8 @@
 namespace PaperNexus.Core.Platform;
 
 // Per-OS implementation of the two operations the app needs from the desktop shell.
-// WallpaperApplier selects the right backend once at construction.
+// WallpaperApplier selects the right backend once at construction. ApplyFillStyle comes before each
+// SetWallpaper and only sets how the next picture is placed.
 public interface IWallpaperBackend
 {
     public bool SetWallpaper(string wallpaperPath);

@@ -326,6 +326,46 @@ number box's inner text box and arrows are named. The rest is set where the cont
 
 ---
 
+## Status line
+
+Each screen that confirms its actions owns one `StatusLine` (`PaperNexus.Shared/ViewModels/`), shown by
+`StatusLineView` (`PaperNexus.Shared/Views/`): the desktop's status bar and the strip under a phone
+tab's list. What worked shows for three seconds; a "working" line holds until the next; **a failure
+stays until the person closes it with its cross or something they do afterwards works** (issue #278).
+The newest failure replaces the one before.
+
+An action takes its start before it does anything and hands it over with its result, so the late
+result of something already under way (a download finishing, the save of the very change that failed)
+does not take a failure away:
+
+```csharp
+var started = ActionStart.Now();
+try
+{
+    await _sources.DeleteAsync(item.Key);
+    Status.Show("Settings saved.", StatusTone.Success, started);
+}
+catch (Exception ex)
+{
+    _logger.LogError(ex, "Deleting the source {Name} failed.", item.Name);
+    Status.ShowFailure(FailureSentences.SourceNotDeleted);
+}
+```
+
+- **An action that works without a line** (a card's heart on the desktop, a page opened in the browser)
+  calls `Status.ActionWorked(started)`, so it takes an earlier failure away too.
+- **A result nobody asked for** (the gallery listed because its tab was opened) passes
+  `ActionStart.ByItself`.
+- **A command never waits for its line to go.** Its button would stay dimmed for as long as a failure
+  shows.
+- **On the desktop** nothing in the footer moves when a line comes or goes: the line reaches into the
+  gap above the footer. Words that need more than two rows are cut, with the whole sentence in the tooltip.
+- **A screen reader** is told each line on Android, and on Windows by Avalonia's source (not checked on
+  Windows). Avalonia 12.2.2 announces nothing on Linux (issue #281), where the line and its "Close
+  message" button are read when the person moves to them.
+
+---
+
 ## Failure sentences
 
 An exception's own message never reaches a screen (issue #276). It is written for developers, it
@@ -338,7 +378,7 @@ log the exception and show a sentence from `FailureSentences`
 catch (Exception ex)
 {
     _logger.LogError(ex, "Deleting the source {Name} failed.", item.Name);
-    Status.Show(FailureSentences.SourceNotDeleted, StatusTone.Error);
+    Status.ShowFailure(FailureSentences.SourceNotDeleted);
 }
 ```
 

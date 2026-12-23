@@ -50,10 +50,6 @@ public sealed class WallpaperNotSavedException : Exception
 
 internal sealed class SwitchWallpaper : ISwitchWallpaper, IAddSingleton<ISwitchWallpaper>
 {
-    // The processed wallpaper written to the data folder, as PNG or JPEG.
-    internal const string CurrentPngName = "current.png";
-    internal const string CurrentJpgName = "current.jpg";
-
     private readonly ILogger<SwitchWallpaper> _logger;
     private readonly IWallpaperApplier _wallpaperApplier;
     private readonly ISettingsStore _settingsStore;
@@ -84,16 +80,6 @@ internal sealed class SwitchWallpaper : ISwitchWallpaper, IAddSingleton<ISwitchW
         _wallpaperApplier = wallpaperApplier.ThrowIfNull();
         _settingsStore = settingsStore.ThrowIfNull();
         _dataFolder = appFolders.ThrowIfNull().DataFolder;
-    }
-
-    // The processed current wallpaper inside dataFolder, PNG preferred, or null when neither
-    // file exists. The desktop's settings window shows it as its preview.
-    public static string? FindCurrentImage(string dataFolder)
-    {
-        var pngPath = Path.Combine(dataFolder, CurrentPngName);
-        var jpgPath = Path.Combine(dataFolder, CurrentJpgName);
-        var currentImage = File.Exists(pngPath) ? pngPath : File.Exists(jpgPath) ? jpgPath : null;
-        return currentImage;
     }
 
     public async Task<bool> HasWallpapersAsync()
@@ -259,7 +245,10 @@ internal sealed class SwitchWallpaper : ISwitchWallpaper, IAddSingleton<ISwitchW
     // to the processed current file, sets the device wallpaper, and persists the
     // current path to settings so the next run knows where it left off.
     //
-    // Write to a fixed current file in the host's data folder so the original files are never modified.
+    // Write to a current file in the host's data folder so the original files are never modified. Each
+    // change gets a file name the device is not showing, and the old file goes only after the device
+    // took the new one, so nothing that fails on the way touches the picture on screen
+    // (CurrentWallpaperFiles).
     // Apply the title overlay here rather than at download time to preserve source image quality.
     // Save as PNG; if it exceeds 16 MB fall back to JPEG stepping quality down by 3% from 97%.
     // When the device wants a canvas (the phone), the picture is fitted to it; the phone draws
@@ -295,23 +284,20 @@ internal sealed class SwitchWallpaper : ISwitchWallpaper, IAddSingleton<ISwitchW
             fillStyle,
             annotation is null ? "none" : $"'{annotation.Title}' at size {annotation.FontSize}");
 
-        Directory.CreateDirectory(_dataFolder);
-        var pngPath = Path.Combine(_dataFolder, CurrentPngName);
-        var jpgPath = Path.Combine(_dataFolder, CurrentJpgName);
-        var isPng = encoded.Format == WallpaperFileFormat.Png;
-        var currentPath = isPng ? pngPath : jpgPath;
-        // Remove the alternate format file so the desktop doesn't pick up a stale version
-        var stalePath = isPng ? jpgPath : pngPath;
+        var currentPath = await CurrentWallpaperFiles.WriteAsync(_dataFolder, encoded.Format, encoded.Data).ConfigureAwait(false);
 
-        // Copy the buffer straight to disk - avoids allocating a second byte[] copy of the encoded image
-        using (var file = new FileStream(currentPath, FileMode.Create, FileAccess.Write, FileShare.None, bufferSize: 81920, useAsync: true))
+        var wallpaperSet = false;
+        try
         {
-            await encoded.Data.CopyToAsync(file).ConfigureAwait(false);
+            _wallpaperApplier.ApplyFillStyle(fillStyle);
+            wallpaperSet = _wallpaperApplier.SetWallpaper(currentPath);
         }
-        File.Delete(stalePath);
-
-        _wallpaperApplier.ApplyFillStyle(fillStyle);
-        var wallpaperSet = _wallpaperApplier.SetWallpaper(currentPath);
+        finally
+        {
+            // Refused or failed: the device still shows the previous file, so the new one goes
+            if (!wallpaperSet)
+                CurrentWallpaperFiles.TryDelete(currentPath);
+        }
         if (!wallpaperSet)
         {
             // Nothing is recorded, so the previous wallpaper stays current and a later switch
@@ -320,6 +306,12 @@ internal sealed class SwitchWallpaper : ISwitchWallpaper, IAddSingleton<ISwitchW
             throw new WallpaperRefusedException(next);
         }
         _logger.LogInformation("Switching wallpaper to: {Path}", next);
+
+        // The device has the new address, so nothing needs the previous file any more. One that
+        // cannot be deleted does not undo the change; the next change tries again.
+        var left = CurrentWallpaperFiles.DeleteAllExcept(_dataFolder, currentPath);
+        if (left.Count > 0)
+            _logger.LogWarning("Could not delete the previous processed wallpaper: {Paths}", string.Join(", ", left));
 
         // Persist the original source path (not the processed current.* path) so ordering is stable across restarts.
         // Only the current wallpaper is written: the settings read at the start of the switch

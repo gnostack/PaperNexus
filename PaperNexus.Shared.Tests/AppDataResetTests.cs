@@ -39,6 +39,8 @@ public class AppDataResetTests : IDisposable
         var settings = Touch(_folders.SettingsFolder, "settings.json");
         var currentPng = Touch(_folders.DataFolder, "current.png");
         var currentJpg = Touch(_folders.DataFolder, "current.jpg");
+        var currentNumbered = Touch(_folders.DataFolder, "current.1.png");
+        var currentPartial = Touch(_folders.DataFolder, "current.partial");
         var timers = Touch(_folders.DataFolder, "timers.json");
         Touch(_folders.DataFolder, Path.Combine("logs", "PaperNexus.log"));
         var logs = Path.Combine(_folders.DataFolder, "logs");
@@ -52,11 +54,13 @@ public class AppDataResetTests : IDisposable
         var deleted = AppDataReset.DeleteAppData(_folders);
 
         Assert.Equal(
-            new[] { settings, currentJpg, currentPng, timers, logs }.Order(),
+            new[] { settings, currentJpg, currentPng, currentNumbered, currentPartial, timers, logs }.Order(),
             deleted.Order());
         Assert.False(File.Exists(settings));
         Assert.False(File.Exists(currentPng));
         Assert.False(File.Exists(currentJpg));
+        Assert.False(File.Exists(currentNumbered));
+        Assert.False(File.Exists(currentPartial));
         Assert.False(File.Exists(timers));
         Assert.False(Directory.Exists(logs));
 

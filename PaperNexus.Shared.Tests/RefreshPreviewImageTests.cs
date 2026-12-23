@@ -98,7 +98,9 @@ public class RefreshPreviewImageTests : IAsyncLifetime, IDisposable
 
         // Assert: stale file cleaned up, correct file exists
         Assert.NotNull(result);
-        Assert.True(File.Exists(TestHelpers.PngPath), "current.png should exist after switch");
+        var current = Assert.Single(TestHelpers.CurrentFiles());
+        Assert.Equal(".png", Path.GetExtension(current));
+        Assert.Equal(current, CurrentWallpaperFiles.Find(TestHelpers.BaseDir));
         Assert.False(File.Exists(TestHelpers.JpgPath), "stale current.jpg should be deleted");
         vm.Cleanup();
     }

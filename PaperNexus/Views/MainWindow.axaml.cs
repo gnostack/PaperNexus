@@ -109,7 +109,7 @@ public partial class MainWindow : Window
     private void OnTabSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
         if (MainTabControl?.SelectedIndex == 2 && DataContext is WallpaperConfigViewModel vm)
-            vm.LoadGalleryCommand.Execute(null);
+            vm.LoadGalleryCommand.Execute(ActionStart.ByItself);
     }
 
     // A card's thumbnail is held only while the list shows the card; CardThumbnailHolder
@@ -124,12 +124,12 @@ public partial class MainWindow : Window
         CardThumbnailHolder.Clearing(e.Container);
     }
 
-    private async void OnWallpaperNameDoubleTapped(object? sender, TappedEventArgs e)
+    private void OnWallpaperNameDoubleTapped(object? sender, TappedEventArgs e)
     {
         if (DataContext is not WallpaperConfigViewModel vm)
             return;
         var msg = WallpaperCompliments[Random.Shared.Next(WallpaperCompliments.Length)];
-        await vm.ShowTransientStatusAsync(msg, 4000);
+        vm.Status.Show(msg, StatusTone.Neutral, ActionStart.Now(), durationMs: 4000);
     }
 
     // Plays an egg a view model asked for, on the window's thread.
@@ -164,7 +164,8 @@ public partial class MainWindow : Window
 
         // Mark handled so the normal click command does not also fire
         e.Handled = true;
-        if (DataContext is WallpaperConfigViewModel vm)
+        // Execute alone would start a second one beside an update still running
+        if (DataContext is WallpaperConfigViewModel { CheckForUpdatesForceCommand.IsRunning: false } vm)
             vm.CheckForUpdatesForceCommand.Execute(null);
     }
 
@@ -309,7 +310,7 @@ public partial class MainWindow : Window
         cancelBtn.Click += (_, _) => dialog.Close(false);
         deleteBtn.Click += (_, _) => dialog.Close(true);
         var confirmed = await dialog.ShowDialog<bool>(this);
-        if (confirmed && DataContext is WallpaperConfigViewModel vm)
+        if (confirmed && DataContext is WallpaperConfigViewModel { DeleteCurrentWallpaperCommand.IsRunning: false } vm)
             vm.DeleteCurrentWallpaperCommand.Execute(null);
     }
 
@@ -329,7 +330,7 @@ public partial class MainWindow : Window
         {
             _logger.LogError(ex, "Choosing the wallpapers folder failed.");
             if (DataContext is WallpaperConfigViewModel vm)
-                vm.StatusMessage = "✗ " + FailureSentences.FolderNotChosen;
+                vm.Status.ShowFailure(FailureSentences.FolderNotChosen);
         }
     }
 
