@@ -893,7 +893,7 @@ works the same way. The decision replaced the home screen widget.
 | The wallpaper changed | The new wallpaper; nothing else |
 | The phone refused the picture, or it could not be read | The pop-up "Could not change the wallpaper." |
 | The wallpaper changed, but the settings could not be saved | The pop-up "Wallpaper changed, but not saved." The next change starts from the old current wallpaper, so it can set the same picture again |
-| The phone forbids wallpaper changes | The pop-up "This phone does not allow apps to change the wallpaper." (the Current tab's sentence) |
+| The phone forbids wallpaper changes | The pop-up "This phone blocks wallpaper changes." (the Current tab says it in full: "This phone does not allow apps to change the wallpaper.") |
 | There are no pictures yet | PaperNexus opens, as from its icon, and the Current tab downloads (its first-open work) |
 | A change is already running (another tap, the slideshow, the app's buttons) | Nothing: no second change |
 
@@ -937,7 +937,8 @@ Measured on the Android 16 emulator (Debug and Release, issue #203 step 6):
 | The app open on Settings, then a tap from the home screen | The app's activity was neither recreated nor destroyed; opening the app showed Settings |
 | A truncated picture | The pop-up "Could not change the wallpaper." for about 2 s; the wallpaper stayed; Next with the picture repaired changed it |
 | The settings folder read-only (`chmod 500`; Release, also on Android 12; issue #280) | The wallpaper changed and the pop-up said "Wallpaper changed, but not saved.", whole on two lines at font scale 2.0. The first half of the app's sentence ("Wallpaper changed, but your settings could not be saved.") was cut with "…" at 2.0, on Android 16 from 1.5 |
-| `no_set_wallpaper` user restriction (as root) | The pop-up with the Current tab's sentence, on two lines with the app icon; no change |
+| `no_set_wallpaper` user restriction (as root) | The pop-up "This phone blocks wallpaper changes." with the app icon; no change |
+| The three pop-ups at font scale 2.0 (Release, also on Android 12; issue #292) | Each whole on two lines. The Current tab's longer "This phone does not allow apps to change the wallpaper." was cut with "…" there, on Android 16 from 1.5 |
 | No pictures (the folder moved aside) | PaperNexus opened on the Current tab, downloaded, and set the first wallpaper |
 | A tap while a slideshow change ran (clock moved past the alarm) | "AlreadyRunning"; the id went up by one |
 | A restart, app not opened; an app update (`adb install -r`) | The menu and the dragged-out icons kept working |
@@ -967,7 +968,7 @@ and the log), from the build of commit `ffd57ae`.
 | Delete of the last picture (Debug, the others moved aside) | "Wallpaper deleted. No more wallpapers.", "No wallpapers yet. Downloading…", then a new first wallpaper |
 | No network and no pictures | "Could not download wallpapers. Check your connection." with "Try again"; with the network back, Try again downloaded and set a wallpaper |
 | A picture that cannot be read (Debug, files cut to 100 bytes) | "Could not change the wallpaper. Try again." in red, the wallpaper stayed. The current wallpaper's own file cut: the Current tab keeps the empty placeholder box in the picture's place (after the fix below; before it the title and buttons moved to the top). A picture cut to 20 KB is not refused: Skia decodes what is there and the rest is black |
-| Changing the wallpaper is forbidden (`no_set_wallpaper` as root) | "This phone does not allow apps to change the wallpaper." in red, Next and Random dimmed; the long-press entry shows the same sentence as a pop-up |
+| Changing the wallpaper is forbidden (`no_set_wallpaper` as root) | "This phone does not allow apps to change the wallpaper." in red, Next and Random dimmed; the long-press entry says so in a pop-up |
 | Home screen and lock screen | Both show the picture (screenshots); `dumpsys wallpaper` lists no lock wallpaper. Android 12's dump has no `mWhich`, and its wallpaper id sometimes goes up by 2 for one change (one "Switching wallpaper" line in the log), so a change is judged by the id changing |
 | Wallpaper zoom and fill styles | The canvas is 1188x2640 (Debug log), so Android 12 enlarges the wallpaper by 1.1 as Android 16 does. Fit, Stretch, Tile and Center read on both screens from screenshots look as on Android 16 |
 | A wallpaper change while the app is open | The activity is not recreated (no `wm_on_create_called`); a font size change recreates it |
@@ -984,7 +985,7 @@ and the log), from the build of commit `ffd57ae`.
 | A background change that failed (Debug, pictures cut to 100 bytes) | Recorded in `timers.json` as failed; the Current tab showed "The slideshow could not change the wallpaper. Tap Next to try again."; Next with the pictures put back changed the wallpaper and took the line away |
 | Scheduled download with one feed unreachable (Debug, sources made due, job forced) | 2 tried, 1 failed; the Sources tab showed "The last scheduled download failed for 1 of 2 sources."; Download now took it away |
 | An app update (`adb install -r`) | `MY_PACKAGE_REPLACED` started the process; the alarms and the job stayed |
-| Long-press menu | 12's launcher shows App info as an (i) icon above "Next Wallpaper" and "Random Wallpaper". A tap with the app closed changed the wallpaper with only `ShortcutActivity` created; the failure and "does not allow" pop-ups show with the app icon; with no pictures it opened the app; a dragged-out icon, "Next" with the app badge, works the same |
+| Long-press menu | 12's launcher shows App info as an (i) icon above "Next Wallpaper" and "Random Wallpaper". A tap with the app closed changed the wallpaper with only `ShortcutActivity` created; the failure and "blocks wallpaper changes" pop-ups show with the app icon; with no pictures it opened the app; a dragged-out icon, "Next" with the app badge, works the same |
 | Back on the tabs | Leaves the app; Android 12 keeps the activity, and the next open returns to the same tab |
 | Factory Reset | A new process on the Current tab, the defaults (Exact timing off, every 30 minutes), the pictures kept |
 | Standby | The emulator cannot show it: App Standby off, always charging, bucket 10 |

@@ -637,7 +637,7 @@ public class BackgroundWorkTests : IDisposable
         var outcome = await work.RunShortcutChangeAsync(random: true);
 
         Assert.Equal(ShortcutChangeOutcome.NotAllowed, outcome);
-        Assert.Equal("This phone does not allow apps to change the wallpaper.", ShortcutSentence.For(outcome));
+        Assert.Equal("This phone blocks wallpaper changes.", ShortcutSentence.For(outcome));
         Assert.Equal(0, _switcher.Nexts);
     }
 
