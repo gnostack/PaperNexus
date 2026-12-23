@@ -311,6 +311,7 @@ number box's inner text box and arrows are named. The rest is set where the cont
 | Button showing text | Nothing to set, and no `icon` class: its text is its name |
 | Field with a label above it | `AutomationProperties.LabeledBy="{Binding #FolderLabel}"`, the label's `x:Name` |
 | Field with no label of its own | `AutomationProperties.Name="Interval unit"` |
+| Drop-down list | As any field; use `NonScrollableComboBox`, which also tells a screen reader its choice (issue #288). Never put the choice in the name |
 | Search box | Nothing to set: `SearchBox` is named by its list's `SearchLabel` |
 | Tab list | `AutomationProperties.Name="Wallpapers"` |
 | List on a tab | `AutomationProperties.Name`, the tab's name |
