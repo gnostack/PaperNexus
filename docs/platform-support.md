@@ -339,6 +339,27 @@ hearts were "Toggle favorite" and the ban "Ban/unban from rotation", on or off; 
 heart of one picture changes both, and with the settings folder made read-only a press shows the error and the state stays. The
 buttons' pixels are unchanged.
 
+A drop-down list (`NonScrollableComboBox`) is a "combo box" node. A closed Avalonia list builds no
+items: it reports one chosen item but not which, because AT-SPI can only be given an item already
+listed as a child (Avalonia 12.2.2, `AtSpiSelectionHandler.GetSelectedChildAsync`,
+AvaloniaUI/Avalonia issue 22251). Orca then falls back to the list's name, so it said the label and
+never the choice. `NonScrollableComboBoxAutomationPeer` lists the chosen item as a child while the
+list is closed. Heard with Orca 50.3 on scratch builds of `main` and the change (issue #288):
+
+| The person | `main` | Now |
+|---|---|---|
+| Reaches a list | "Order, combo box" | "Order, combo box, Newest first" |
+| Presses an arrow key, list closed | nothing | "Random" |
+| Opens the list | "Order, combo box expanded" | the same |
+| Presses an arrow key, list open | "Random, not selected" | the same |
+| Chooses, or presses Escape | "Order, combo box" | "Order, combo box, Random" |
+| Reads it object by object | "Newest first, label" | "Newest first, label", then "Newest first, list item" |
+
+All eight lists say their choice when reached, the source dialog's Type list among them; the keys
+were heard on the Order and Font lists. The windows' pixels are unchanged. Orca hears any of this
+only for a control it has read down to (issue #285), so read the window through AT-SPI before
+listening.
+
 To show the slideshow settings without changing the real wallpaper, seed the throwaway
 `settings.json` with a yearly schedule and an empty download folder, and put a stand-in `gsettings`
 that only writes a log first on the copy's `PATH`.
