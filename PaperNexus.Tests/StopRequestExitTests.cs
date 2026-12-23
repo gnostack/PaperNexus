@@ -48,8 +48,8 @@ public class StopRequestExitTests
     [Fact]
     public async Task HostBuiltLikeTheApp_StopRequestExits()
     {
-        // The app's host comes from Host.CreateDefaultBuilder; its lifetime raises the request
-        using var host = Host.CreateDefaultBuilder().Build();
+        // The app's host comes from DesktopHostBuilder; its lifetime raises the request
+        using var host = DesktopHostBuilder.Create().Build();
         var exits = 0;
         var lifetime = host.Services.GetRequiredService<IHostApplicationLifetime>();
         StopRequestExit.Register(lifetime, () => exits++);

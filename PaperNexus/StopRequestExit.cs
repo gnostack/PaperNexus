@@ -1,7 +1,7 @@
 namespace PaperNexus;
 
 // Turns the background host's stop request into the app's own exit (issue #236).
-// Host.CreateDefaultBuilder gives the host a ConsoleLifetime, which catches SIGTERM, SIGINT and
+// The host (DesktopHostBuilder) has a ConsoleLifetime, which catches SIGTERM, SIGINT and
 // SIGQUIT on Linux, cancels the runtime's default termination and only calls StopApplication,
 // expecting Main to return once the host stops. Main belongs to Avalonia's dispatcher loop,
 // which nothing told to stop, so without this a stop request left the process running until it
