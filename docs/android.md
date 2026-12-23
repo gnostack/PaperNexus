@@ -1036,7 +1036,7 @@ All inside the app's own storage (decision 10):
 | --- | --- | --- |
 | `settings.json` | `files/` (`Context.FilesDir`) | Android's automatic backup copies it to a new phone |
 | Downloaded wallpapers | `no_backup/Wallpapers/` | Android stops backing up an app whose data passes 25 MB, and the pictures alone pass it; they are downloaded again |
-| `current.png`, `timers.json`, `logs/` | `no_backup/` | Working files of this phone |
+| `current.<number>.png` or `.jpg` (the picture handed to Android, one at a time), `timers.json`, `logs/` | `no_backup/` | Working files of this phone |
 
 The manifest sets no `android:installLocation`, so the app stays on internal storage
 (`internalOnly`) and the absolute paths `settings.json` records never move.
