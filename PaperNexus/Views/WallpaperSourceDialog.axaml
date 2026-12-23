@@ -23,39 +23,45 @@
         </Grid>
 
         <StackPanel Spacing="4">
-            <TextBlock Text="Name" FontSize="12" Opacity="0.8"/>
-            <TextBox Text="{Binding Name}" PlaceholderText="e.g. Bing Daily"/>
+            <TextBlock x:Name="NameLabel" Text="Name" FontSize="12" Opacity="0.8"/>
+            <TextBox Text="{Binding Name}" PlaceholderText="e.g. Bing Daily"
+                     AutomationProperties.LabeledBy="{Binding #NameLabel}"/>
         </StackPanel>
 
         <StackPanel Spacing="4">
-            <TextBlock Text="Type" FontSize="12" Opacity="0.8"/>
-            <v:NonScrollableComboBox SelectedIndex="0" HorizontalAlignment="Stretch">
+            <TextBlock x:Name="TypeLabel" Text="Type" FontSize="12" Opacity="0.8"/>
+            <v:NonScrollableComboBox SelectedIndex="0" HorizontalAlignment="Stretch"
+                                     AutomationProperties.LabeledBy="{Binding #TypeLabel}">
                 <ComboBoxItem Content="HTTP JSON" Tag="HttpJson"/>
             </v:NonScrollableComboBox>
         </StackPanel>
 
         <StackPanel Spacing="4">
-            <TextBlock Text="URL" FontSize="12" Opacity="0.8"/>
-            <TextBox Text="{Binding Url}" PlaceholderText="https://example.com/feed.json"/>
+            <TextBlock x:Name="UrlLabel" Text="URL" FontSize="12" Opacity="0.8"/>
+            <TextBox Text="{Binding Url}" PlaceholderText="https://example.com/feed.json"
+                     AutomationProperties.LabeledBy="{Binding #UrlLabel}"/>
         </StackPanel>
 
         <StackPanel Spacing="4">
-            <TextBlock Text="Image URL JPath" FontSize="12" Opacity="0.8"/>
-            <TextBox Text="{Binding ImageUrlJPath}" PlaceholderText="e.g. $[*].imageUrl"/>
+            <TextBlock x:Name="ImageUrlJPathLabel" Text="Image URL JPath" FontSize="12" Opacity="0.8"/>
+            <TextBox Text="{Binding ImageUrlJPath}" PlaceholderText="e.g. $[*].imageUrl"
+                     AutomationProperties.LabeledBy="{Binding #ImageUrlJPathLabel}"/>
             <TextBlock Text="JPath expression to locate image URLs in the JSON response"
                        FontSize="11" Opacity="0.5" TextWrapping="Wrap"/>
         </StackPanel>
 
         <StackPanel Spacing="4">
-            <TextBlock Text="Title JPath" FontSize="12" Opacity="0.8"/>
-            <TextBox Text="{Binding TitleJPath}" PlaceholderText="e.g. $[*].title"/>
+            <TextBlock x:Name="TitleJPathLabel" Text="Title JPath" FontSize="12" Opacity="0.8"/>
+            <TextBox Text="{Binding TitleJPath}" PlaceholderText="e.g. $[*].title"
+                     AutomationProperties.LabeledBy="{Binding #TitleJPathLabel}"/>
             <TextBlock Text="JPath expression to locate image titles in the JSON response"
                        FontSize="11" Opacity="0.5" TextWrapping="Wrap"/>
         </StackPanel>
 
         <StackPanel Spacing="4">
-            <TextBlock Text="Download Schedule (Cron)" FontSize="12" Opacity="0.8"/>
-            <TextBox Text="{Binding CronExpression}" PlaceholderText="e.g. 0 * * * * (every hour)"/>
+            <TextBlock x:Name="CronExpressionLabel" Text="Download Schedule (Cron)" FontSize="12" Opacity="0.8"/>
+            <TextBox Text="{Binding CronExpression}" PlaceholderText="e.g. 0 * * * * (every hour)"
+                     AutomationProperties.LabeledBy="{Binding #CronExpressionLabel}"/>
             <TextBlock Text="5-field cron: min hour day month weekday"
                        FontSize="11" Opacity="0.5"/>
         </StackPanel>
@@ -63,6 +69,7 @@
         <TextBlock Text="{Binding ErrorText}" FontSize="12" Foreground="#F87171"
                    TextWrapping="Wrap" IsVisible="{Binding HasError}"/>
         <TextBox Text="{Binding TestResultText, Mode=OneWay}" FontSize="12" Foreground="#86EFAC"
+                 AutomationProperties.Name="Test result"
                  IsReadOnly="True" AcceptsReturn="True"
                  TextWrapping="Wrap" MaxHeight="160"
                  ScrollViewer.VerticalScrollBarVisibility="Auto"
