@@ -5,7 +5,8 @@ namespace PaperNexus;
 // run. The schedule is always derived from the settings (BackgroundPlan.For); this class only
 // keeps what the work itself did, in timers.json, through JobTimerStore:
 //   - the last background slideshow change: when it ran, the time it was scheduled for (so a
-//     second alarm for the same time changes nothing), and whether it failed;
+//     second alarm for the same time changes nothing), whether it failed, and whether it had
+//     changed the wallpaper by then (only the settings could not be saved);
 //   - the last scheduled download run: when it ran (a due source is tried once, then waits for
 //     its next occurrence) and how many sources it tried and how many failed.
 // The Current and Sources tabs read the two failures through IScheduledWorkFailures.
@@ -212,6 +213,7 @@ public sealed class BackgroundWork : IHostedService, IScheduledWorkFailures, IAd
         var startedAt = _clock.GetUtcNow();
         var watch = Stopwatch.StartNew();
         string? error = null;
+        bool? changedNotSaved = null;
         try
         {
             var path = await _switchWallpaper.SwitchToNextAsync().ConfigureAwait(false);
@@ -222,6 +224,8 @@ public sealed class BackgroundWork : IHostedService, IScheduledWorkFailures, IAd
         {
             _logger.LogError(ex, "The background slideshow change failed.");
             error = ex.Message;
+            if (ex is WallpaperNotSavedException)
+                changedNotSaved = true;
         }
 
         var context = new JobExecutionContext
@@ -232,8 +236,18 @@ public sealed class BackgroundWork : IHostedService, IScheduledWorkFailures, IAd
             LastExecutionSucceeded = error is null,
             ErrorMessage = error,
             ScheduledFor = occurrence,
+            WallpaperChanged = changedNotSaved,
         };
-        await _timerStore.SaveContextAsync(SlideshowJobName, context).ConfigureAwait(false);
+        try
+        {
+            await _timerStore.SaveContextAsync(SlideshowJobName, context).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            // What keeps the settings from being saved usually keeps this file from it too. The
+            // store still holds the run while the process lives, so an open Current tab is told.
+            _logger.LogError(ex, "The background slideshow change could not be recorded.");
+        }
         // Each failed run is news, also after another one: the person may have closed that one's line
         var failedBefore = last.StartedAt is not null && !last.LastExecutionSucceeded;
         if (failedBefore || error is not null)
@@ -359,10 +373,12 @@ public sealed class BackgroundWork : IHostedService, IScheduledWorkFailures, IAd
         }
     }
 
-    public async Task<DateTimeOffset?> SlideshowChangeFailedAtAsync()
+    public async Task<SlideshowChangeFailure?> SlideshowChangeFailureAsync()
     {
         var last = await _timerStore.LoadContextAsync(SlideshowJobName).ConfigureAwait(false);
-        return last.LastExecutionSucceeded ? null : last.StartedAt;
+        if (last.StartedAt is not { } startedAt || last.LastExecutionSucceeded)
+            return null;
+        return new SlideshowChangeFailure(last.WallpaperChanged == true, startedAt);
     }
 
     public async Task<ScheduledDownloadFailure?> ScheduledDownloadFailureAsync()
@@ -409,7 +425,7 @@ public sealed class BackgroundWork : IHostedService, IScheduledWorkFailures, IAd
             var last = await _timerStore.LoadContextAsync(SlideshowJobName).ConfigureAwait(false);
             if (last.StartedAt is null || last.LastExecutionSucceeded)
                 return;
-            var cleared = last with { LastExecutionSucceeded = true, ErrorMessage = string.Empty };
+            var cleared = last with { LastExecutionSucceeded = true, ErrorMessage = string.Empty, WallpaperChanged = null };
             await _timerStore.SaveContextAsync(SlideshowJobName, cleared).ConfigureAwait(false);
             Changed?.Invoke();
         }

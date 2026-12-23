@@ -491,8 +491,8 @@ public partial class CurrentWallpaperViewModel : ObservableObject, IDisposable
             return;
         try
         {
-            var failedAt = await _scheduledFailures.SlideshowChangeFailedAtAsync();
-            if (failedAt is null)
+            var failure = await _scheduledFailures.SlideshowChangeFailureAsync();
+            if (failure is null)
             {
                 Status.Clear(SlideshowFailedText);
                 _slideshowFailureTold = null;
@@ -501,9 +501,9 @@ public partial class CurrentWallpaperViewModel : ObservableObject, IDisposable
 
             // Changed is raised for the downloads too, so this can be the run already told. On a
             // phone that forbids changes, the lasting line says why.
-            if (_slideshowFailureTold == failedAt || !IsSwitchingAllowed)
+            if (_slideshowFailureTold == failure.StartedAt || !IsSwitchingAllowed)
                 return;
-            _slideshowFailureTold = failedAt;
+            _slideshowFailureTold = failure.StartedAt;
             Status.ShowFailure(SlideshowFailedText);
         }
         catch (Exception ex)

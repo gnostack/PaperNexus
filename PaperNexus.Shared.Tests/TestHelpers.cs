@@ -409,7 +409,14 @@ internal sealed class FakeScheduledFailures : IScheduledWorkFailures
 
     public DownloadOutcome? DownloadFailure { get; set; }
 
-    public Task<DateTimeOffset?> SlideshowChangeFailedAtAsync() => Task.FromResult<DateTimeOffset?>(SlideshowFailed ? FailedRunAt : null);
+    // The failed change had already changed the wallpaper; only the save failed.
+    public bool SlideshowChangedNotSaved { get; set; }
+
+    public Task<SlideshowChangeFailure?> SlideshowChangeFailureAsync()
+    {
+        var failure = SlideshowFailed ? new SlideshowChangeFailure(SlideshowChangedNotSaved, FailedRunAt) : null;
+        return Task.FromResult(failure);
+    }
 
     // When the failed run started; another run has another start.
     public DateTimeOffset FailedRunAt { get; set; } = DateTimeOffset.UnixEpoch;

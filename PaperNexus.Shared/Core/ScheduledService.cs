@@ -27,6 +27,11 @@ public record struct JobExecutionContext()
     [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
     public DateTimeOffset? ScheduledFor { get; set; }
 
+    // True on a background slideshow change that failed after the device took the new wallpaper:
+    // only the settings could not be saved (issue #280). Left out of every other entry.
+    [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+    public bool? WallpaperChanged { get; set; }
+
     // What a scheduled download run did: how many sources it tried and how many failed.
     [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
     public int? SourcesTried { get; set; }
