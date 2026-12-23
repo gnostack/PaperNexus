@@ -624,7 +624,7 @@ public class BackgroundWorkTests : IDisposable
         var outcome = await work.RunShortcutChangeAsync(random);
 
         Assert.Equal(ShortcutChangeOutcome.ChangedNotSaved, outcome);
-        Assert.Equal("Wallpaper changed, but your settings could not be saved.", ShortcutSentence.For(outcome));
+        Assert.Equal("Wallpaper changed, but not saved.", ShortcutSentence.For(outcome));
         Assert.False(File.Exists(Path.Combine(_timerDir, JobTimerStore.FileName)));
     }
 
