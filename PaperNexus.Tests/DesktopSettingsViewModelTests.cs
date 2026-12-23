@@ -10,20 +10,9 @@ namespace PaperNexus.Tests;
 // follows the box.
 public class DesktopSettingsViewModelTests : IDisposable
 {
-    private readonly string _directory;
-    private readonly SettingsStore _store;
+    private readonly TestSettingsStore _store = new();
 
-    public DesktopSettingsViewModelTests()
-    {
-        _directory = Path.Combine(Path.GetTempPath(), $"PaperNexus_DesktopGroup_{Guid.NewGuid():N}");
-        Directory.CreateDirectory(_directory);
-        _store = new SettingsStore(new GroupFolders(_directory));
-    }
-
-    public void Dispose()
-    {
-        try { Directory.Delete(_directory, true); } catch { }
-    }
+    public void Dispose() => _store.Dispose();
 
     [Fact]
     public async Task WritesOnlyTheDesktopsOwnSettings()
@@ -215,22 +204,6 @@ public class DesktopSettingsViewModelTests : IDisposable
         await group.LoadAsync();
 
         Assert.Equal([false], registration.Updates);
-    }
-
-    private sealed class GroupFolders : IAppFolders
-    {
-        public GroupFolders(string folder)
-        {
-            SettingsFolder = folder;
-            DataFolder = folder;
-            DefaultDownloadFolder = Path.Combine(folder, "Downloads");
-        }
-
-        public string SettingsFolder { get; }
-
-        public string DataFolder { get; }
-
-        public string DefaultDownloadFolder { get; }
     }
 
     private sealed class IgnoringShellOpener : IShellOpener

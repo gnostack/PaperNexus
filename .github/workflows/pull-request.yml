@@ -31,4 +31,3 @@ jobs:
 
     - name: Test
       run: dotnet test PaperNexus.Desktop.slnf --configuration Release --no-build --verbosity normal
-      continue-on-error: true

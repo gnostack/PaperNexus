@@ -14,6 +14,13 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The settings store the shared tests use: a folder per test, and none left behind. One copy
+         of its source, since neither test project references the other. -->
+    <Compile Include="..\PaperNexus.Shared.Tests\TestSettingsStore.cs" Link="TestSettingsStore.cs" />
+    <Compile Include="..\PaperNexus.Shared.Tests\TestAppFolders.cs" Link="TestAppFolders.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\PaperNexus\PaperNexus.csproj" />
   </ItemGroup>
 

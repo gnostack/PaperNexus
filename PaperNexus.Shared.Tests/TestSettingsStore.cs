@@ -10,7 +10,10 @@ namespace PaperNexus.Tests;
 // the test has ended. Such a save would make the deleted folder again and leave it behind (issue
 // #294), so Dispose waits for a save under way, deletes the folder, and from then on nothing is
 // written.
-internal sealed class TestSettingsStore : ISettingsStore, IDisposable
+//
+// PaperNexus.Tests compiles this file too, so it uses only the shared project's public members; what
+// needs its internal ones is in TestSettingsStore.WriteAsync.cs.
+internal sealed partial class TestSettingsStore : ISettingsStore, IDisposable
 {
     private static readonly TimeSpan SaveTimeout = TimeSpan.FromSeconds(5);
 
@@ -24,7 +27,7 @@ internal sealed class TestSettingsStore : ISettingsStore, IDisposable
     // unless it means to.
     public TestSettingsStore()
     {
-        _store = new SettingsStore(_folder, Path.Combine(_folder, "Downloads"));
+        _store = new SettingsStore(new TestAppFolders(_folder));
     }
 
     public string FilePath => _store.FilePath;
@@ -44,21 +47,6 @@ internal sealed class TestSettingsStore : ISettingsStore, IDisposable
         try
         {
             return await _store.UpdateAsync(change).ConfigureAwait(false);
-        }
-        finally
-        {
-            EndSave();
-        }
-    }
-
-    // Puts a prepared settings file in place before the code under test runs.
-    public async Task WriteAsync(WallpaperNexusSettings settings)
-    {
-        if (!TryStartSave())
-            return;
-        try
-        {
-            await _store.WriteAsync(settings).ConfigureAwait(false);
         }
         finally
         {
