@@ -10,11 +10,12 @@ namespace PaperNexus.Tests;
 public class WallpaperConfigSourcesTests : IDisposable
 {
     private readonly SettingsStore _store = TestHelpers.CreateSettingsStore();
+    private readonly TestDataFolder _data = new();
 
     public void Dispose()
     {
         TestHelpers.DeleteSettingsStore(_store);
-        TestHelpers.Cleanup();
+        _data.Dispose();
     }
 
     private async Task<(WallpaperConfigViewModel Vm, WallpaperSources Sources)> CreateAsync(IDownloadWallpapers? downloader = null)
@@ -29,7 +30,7 @@ public class WallpaperConfigSourcesTests : IDisposable
             ],
         });
         var sources = TestHelpers.CreateWallpaperSources(_store, new FeedHandler(FeedHandler.TwoPictures));
-        var vm = TestHelpers.CreateViewModel(_store, sources, downloader);
+        var vm = TestHelpers.CreateViewModel(_store, _data, sources, downloader);
         await vm.LoadAsync();
         return (vm, sources);
     }
@@ -152,7 +153,7 @@ public class WallpaperConfigSourcesTests : IDisposable
             ],
         });
         var sources = TestHelpers.CreateWallpaperSources(_store);
-        var vm = TestHelpers.CreateViewModel(_store, sources);
+        var vm = TestHelpers.CreateViewModel(_store, _data, sources);
         await vm.LoadAsync();
 
         vm.Sources[1].IsEnabled = false;
@@ -188,7 +189,7 @@ public class WallpaperConfigSourcesTests : IDisposable
                 new WallpaperSource { Name = "twin", Url = "https://second.test/feed" },
             ],
         });
-        var vm = TestHelpers.CreateViewModel(_store, TestHelpers.CreateWallpaperSources(_store));
+        var vm = TestHelpers.CreateViewModel(_store, _data, TestHelpers.CreateWallpaperSources(_store));
         await vm.LoadAsync();
         await TestHelpers.SearchAsync(vm.SourcesSearch, "second");
 
@@ -226,7 +227,7 @@ public class WallpaperConfigSourcesTests : IDisposable
                 new WallpaperSource { Name = "twin", Url = "https://second.test/feed" },
             ],
         });
-        var vm = TestHelpers.CreateViewModel(_store, TestHelpers.CreateWallpaperSources(_store));
+        var vm = TestHelpers.CreateViewModel(_store, _data, TestHelpers.CreateWallpaperSources(_store));
         await vm.LoadAsync();
         await TestHelpers.SearchAsync(vm.SourcesSearch, "first");
 

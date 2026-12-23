@@ -31,11 +31,11 @@ internal sealed class FakeWallpaperApplier : IWallpaperApplier
 
 // What the switcher does with the device's answers: a refused wallpaper, a canvas, the
 // pictures it counts, and two switches asked for at once.
-[Collection("Wallpaper")]
 public class SwitchWallpaperDeviceTests : IDisposable
 {
     private readonly string _wallpaperDir;
     private readonly SettingsStore _store;
+    private readonly TestDataFolder _data = new();
 
     public SwitchWallpaperDeviceTests()
     {
@@ -46,15 +46,15 @@ public class SwitchWallpaperDeviceTests : IDisposable
 
     public void Dispose()
     {
-        TestHelpers.Cleanup();
         try { if (Directory.Exists(_wallpaperDir)) Directory.Delete(_wallpaperDir, true); }
         catch { }
         TestHelpers.DeleteSettingsStore(_store);
+        _data.Dispose();
     }
 
     private SwitchWallpaper CreateSwitcher(IWallpaperApplier applier, IDeviceSettingRules? deviceRules = null)
     {
-        var switcher = new SwitchWallpaper(NullLogger<SwitchWallpaper>.Instance, applier, _store, TestHelpers.AppFolders, deviceRules ?? TestSettingRules.Desktop);
+        var switcher = new SwitchWallpaper(NullLogger<SwitchWallpaper>.Instance, applier, _store, _data.AppFolders, deviceRules ?? TestSettingRules.Desktop);
         return switcher;
     }
 
@@ -148,7 +148,7 @@ public class SwitchWallpaperDeviceTests : IDisposable
 
         Assert.Equal(picture, result);
         var written = Assert.Single(applier.SetPaths);
-        Assert.Equal(written, Assert.Single(TestHelpers.CurrentFiles()));
+        Assert.Equal(written, Assert.Single(_data.CurrentFiles()));
         Assert.Equal((canvas.Width, canvas.Height), TestHelpers.ReadDimensions(written));
     }
 

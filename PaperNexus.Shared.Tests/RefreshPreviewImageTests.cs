@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Logging.Abstractions;
 using PaperNexus.Core;
 using PaperNexus.ViewModels;
 using Xunit;
@@ -11,11 +10,11 @@ namespace PaperNexus.Tests;
 /// platform backend (not available in a plain xUnit host), so these
 /// tests verify file-system state rather than the Bitmap object.
 /// </summary>
-[Collection("Wallpaper")]
-public class RefreshPreviewImageTests : IAsyncLifetime, IDisposable
+public class RefreshPreviewImageTests : IDisposable
 {
     private readonly string _wallpaperDir;
     private readonly SettingsStore _store;
+    private readonly TestDataFolder _data = new();
 
     public RefreshPreviewImageTests()
     {
@@ -24,27 +23,19 @@ public class RefreshPreviewImageTests : IAsyncLifetime, IDisposable
         _store = TestHelpers.CreateSettingsStore();
     }
 
-    public Task InitializeAsync() => Task.CompletedTask;
-
-    public Task DisposeAsync()
-    {
-        TestHelpers.Cleanup();
-        return Task.CompletedTask;
-    }
-
     public void Dispose()
     {
         try { if (Directory.Exists(_wallpaperDir)) Directory.Delete(_wallpaperDir, true); }
         catch { }
         TestHelpers.DeleteSettingsStore(_store);
+        _data.Dispose();
     }
 
     [Fact]
     public void WhenNeitherExists_SetsNull()
     {
         // Arrange
-        TestHelpers.Cleanup();
-        var vm = TestHelpers.CreateViewModel(_store);
+        var vm = TestHelpers.CreateViewModel(_store, _data);
 
         // Act
         vm.RefreshPreviewImage();
@@ -58,9 +49,8 @@ public class RefreshPreviewImageTests : IAsyncLifetime, IDisposable
     public void WhenPngExists_DoesNotThrow()
     {
         // Arrange
-        TestHelpers.Cleanup();
-        TestHelpers.CreateSmallPng(TestHelpers.PngPath);
-        var vm = TestHelpers.CreateViewModel(_store);
+        TestHelpers.CreateSmallPng(_data.PngPath);
+        var vm = TestHelpers.CreateViewModel(_store, _data);
 
         // Act & Assert: method should not throw
         vm.RefreshPreviewImage();
@@ -71,9 +61,8 @@ public class RefreshPreviewImageTests : IAsyncLifetime, IDisposable
     public void WhenJpgExists_DoesNotThrow()
     {
         // Arrange
-        TestHelpers.Cleanup();
-        TestHelpers.CreateSmallJpeg(TestHelpers.JpgPath);
-        var vm = TestHelpers.CreateViewModel(_store);
+        TestHelpers.CreateSmallJpeg(_data.JpgPath);
+        var vm = TestHelpers.CreateViewModel(_store, _data);
 
         // Act & Assert: method should not throw
         vm.RefreshPreviewImage();
@@ -86,11 +75,11 @@ public class RefreshPreviewImageTests : IAsyncLifetime, IDisposable
         // Arrange: wallpaper + stale counterpart file
         var wallpaperPath = Path.Combine(_wallpaperDir, "test-wallpaper.png");
         TestHelpers.CreateSmallPng(wallpaperPath);
-        File.WriteAllBytes(TestHelpers.JpgPath, [0xFF, 0xD8, 0xFF]);
+        File.WriteAllBytes(_data.JpgPath, [0xFF, 0xD8, 0xFF]);
         await TestHelpers.WriteSettingsAsync(_store, _wallpaperDir);
 
-        var switcher = new SwitchWallpaper(NullLogger<SwitchWallpaper>.Instance, NoOpWallpaperApplier.Instance, _store, TestHelpers.AppFolders, TestSettingRules.Desktop);
-        var vm = TestHelpers.CreateViewModel(_store);
+        var switcher = TestHelpers.CreateSwitcher(_store, _data);
+        var vm = TestHelpers.CreateViewModel(_store, _data);
 
         // Act: switch wallpaper, then refresh preview (simulates window reopen)
         var result = await switcher.SwitchToNextAsync();
@@ -98,10 +87,10 @@ public class RefreshPreviewImageTests : IAsyncLifetime, IDisposable
 
         // Assert: stale file cleaned up, correct file exists
         Assert.NotNull(result);
-        var current = Assert.Single(TestHelpers.CurrentFiles());
+        var current = Assert.Single(_data.CurrentFiles());
         Assert.Equal(".png", Path.GetExtension(current));
-        Assert.Equal(current, CurrentWallpaperFiles.Find(TestHelpers.BaseDir));
-        Assert.False(File.Exists(TestHelpers.JpgPath), "stale current.jpg should be deleted");
+        Assert.Equal(current, CurrentWallpaperFiles.Find(_data.FullPath));
+        Assert.False(File.Exists(_data.JpgPath), "stale current.jpg should be deleted");
         vm.Cleanup();
     }
 }

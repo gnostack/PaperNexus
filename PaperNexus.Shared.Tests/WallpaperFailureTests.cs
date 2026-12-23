@@ -16,6 +16,7 @@ public sealed class WallpaperFailureTests : IDisposable
 
     private readonly string _folder = Directory.CreateTempSubdirectory("PaperNexus_Failures_").FullName;
     private readonly SettingsStore _realStore = TestHelpers.CreateSettingsStore();
+    private readonly TestDataFolder _data = new();
     private readonly FailingStore _store;
     private readonly Applier _applier = new();
     private readonly SwitchWallpaper _switcher;
@@ -24,16 +25,16 @@ public sealed class WallpaperFailureTests : IDisposable
     public WallpaperFailureTests()
     {
         _store = new FailingStore(_realStore);
-        _switcher = new SwitchWallpaper(NullLogger<SwitchWallpaper>.Instance, _applier, _store, TestHelpers.AppFolders, TestSettingRules.Desktop);
+        _switcher = new SwitchWallpaper(NullLogger<SwitchWallpaper>.Instance, _applier, _store, _data.AppFolders, TestSettingRules.Desktop);
         _library = new WallpaperLibrary(_store, _switcher);
     }
 
     public void Dispose()
     {
-        TestHelpers.Cleanup();
         try { Directory.Delete(_folder, true); }
         catch { }
         TestHelpers.DeleteSettingsStore(_realStore);
+        _data.Dispose();
     }
 
     // Two pictures, A current.

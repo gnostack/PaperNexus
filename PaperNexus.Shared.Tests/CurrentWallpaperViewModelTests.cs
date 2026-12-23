@@ -29,7 +29,7 @@ public class CurrentWallpaperViewModelTests : IDisposable
         _store = TestHelpers.CreateSettingsStore();
         _switcher = new FakeSwitcher(_store, _wallpaperDir);
         _downloader = new FakeDownloader(_wallpaperDir);
-        _library = TestHelpers.CreateLibrary(_store, _switcher);
+        _library = new WallpaperLibrary(_store, _switcher);
     }
 
     public void Dispose()

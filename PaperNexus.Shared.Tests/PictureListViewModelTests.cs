@@ -8,11 +8,11 @@ namespace PaperNexus.Tests;
 // The phone's Gallery and Favorites tabs: what each lists, the line each tap shows, and how a
 // change made on one tab shows on the other at once. Built on the real library, switcher and
 // settings store, with a wallpaper applier that changes nothing on the machine.
-[Collection("Wallpaper")]
 public class PictureListViewModelTests : IDisposable
 {
     private readonly string _folder;
     private readonly SettingsStore _store;
+    private readonly TestDataFolder _data = new();
     private readonly GatedSwitcher _switcher;
     private readonly WallpaperLibrary _library;
     private readonly AllowingApplier _applier = new();
@@ -27,17 +27,17 @@ public class PictureListViewModelTests : IDisposable
         _folder = Path.Combine(Path.GetTempPath(), $"PaperNexus_Lists_{Guid.NewGuid():N}");
         Directory.CreateDirectory(_folder);
         _store = TestHelpers.CreateSettingsStore();
-        var realSwitcher = new SwitchWallpaper(NullLogger<SwitchWallpaper>.Instance, NoOpWallpaperApplier.Instance, _store, TestHelpers.AppFolders, TestSettingRules.Desktop);
+        var realSwitcher = TestHelpers.CreateSwitcher(_store, _data);
         _switcher = new GatedSwitcher(realSwitcher);
-        _library = TestHelpers.CreateLibrary(_store, _switcher);
+        _library = new WallpaperLibrary(_store, _switcher);
     }
 
     public void Dispose()
     {
-        TestHelpers.Cleanup();
         try { if (Directory.Exists(_folder)) Directory.Delete(_folder, true); }
         catch { }
         TestHelpers.DeleteSettingsStore(_store);
+        _data.Dispose();
     }
 
     private string AddPicture(string name, int minutesAgo = 0)
@@ -50,7 +50,7 @@ public class PictureListViewModelTests : IDisposable
 
     private GalleryViewModel CreateGallery(ISettingsStore? store = null)
     {
-        var library = store is null ? _library : TestHelpers.CreateLibrary(store, _switcher);
+        var library = store is null ? _library : new WallpaperLibrary(store, _switcher);
         return TestHelpers.WithoutSynchronizationContext(
             () => new GalleryViewModel(library, _switcher, _applier, _eggs, NullLogger<GalleryViewModel>.Instance));
     }

@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Logging.Abstractions;
 using PaperNexus.Core;
 using Xunit;
 
@@ -14,11 +13,11 @@ internal sealed class NoOpWallpaperApplier : IWallpaperApplier
     public void ApplyFillStyle(WallpaperFillStyle style) { }
 }
 
-[Collection("Wallpaper")]
-public class SwitchWallpaperTests : IAsyncLifetime, IDisposable
+public class SwitchWallpaperTests : IDisposable
 {
     private readonly string _wallpaperDir;
     private readonly SettingsStore _store;
+    private readonly TestDataFolder _data = new();
 
     public SwitchWallpaperTests()
     {
@@ -27,19 +26,12 @@ public class SwitchWallpaperTests : IAsyncLifetime, IDisposable
         _store = TestHelpers.CreateSettingsStore();
     }
 
-    public Task InitializeAsync() => Task.CompletedTask;
-
-    public Task DisposeAsync()
-    {
-        TestHelpers.Cleanup();
-        return Task.CompletedTask;
-    }
-
     public void Dispose()
     {
         try { if (Directory.Exists(_wallpaperDir)) Directory.Delete(_wallpaperDir, true); }
         catch { }
         TestHelpers.DeleteSettingsStore(_store);
+        _data.Dispose();
     }
 
     [Fact]
@@ -48,19 +40,19 @@ public class SwitchWallpaperTests : IAsyncLifetime, IDisposable
         // Arrange: one small wallpaper + a stale current.jpg
         var wallpaperPath = Path.Combine(_wallpaperDir, "test-wallpaper.png");
         TestHelpers.CreateSmallPng(wallpaperPath);
-        File.WriteAllBytes(TestHelpers.JpgPath, [0xFF, 0xD8, 0xFF]); // fake JPEG marker
+        File.WriteAllBytes(_data.JpgPath, [0xFF, 0xD8, 0xFF]); // fake JPEG marker
         await TestHelpers.WriteSettingsAsync(_store, _wallpaperDir);
 
-        var switcher = new SwitchWallpaper(NullLogger<SwitchWallpaper>.Instance, NoOpWallpaperApplier.Instance, _store, TestHelpers.AppFolders, TestSettingRules.Desktop);
+        var switcher = TestHelpers.CreateSwitcher(_store, _data);
 
         // Act
         var result = await switcher.SwitchToNextAsync();
 
         // Assert
         Assert.NotNull(result);
-        var current = Assert.Single(TestHelpers.CurrentFiles());
+        var current = Assert.Single(_data.CurrentFiles());
         Assert.Equal(".png", Path.GetExtension(current));
-        Assert.False(File.Exists(TestHelpers.JpgPath), "stale current.jpg should be deleted");
+        Assert.False(File.Exists(_data.JpgPath), "stale current.jpg should be deleted");
     }
 
     [Fact]
@@ -69,19 +61,19 @@ public class SwitchWallpaperTests : IAsyncLifetime, IDisposable
         // Arrange: one oversized wallpaper + a stale current.png
         var wallpaperPath = Path.Combine(_wallpaperDir, "huge-wallpaper.png");
         TestHelpers.CreateOversizedPng(wallpaperPath);
-        File.WriteAllBytes(TestHelpers.PngPath, [0x89, 0x50, 0x4E, 0x47]); // fake PNG marker
+        File.WriteAllBytes(_data.PngPath, [0x89, 0x50, 0x4E, 0x47]); // fake PNG marker
         await TestHelpers.WriteSettingsAsync(_store, _wallpaperDir);
 
-        var switcher = new SwitchWallpaper(NullLogger<SwitchWallpaper>.Instance, NoOpWallpaperApplier.Instance, _store, TestHelpers.AppFolders, TestSettingRules.Desktop);
+        var switcher = TestHelpers.CreateSwitcher(_store, _data);
 
         // Act
         var result = await switcher.SwitchToNextAsync();
 
         // Assert
         Assert.NotNull(result);
-        var current = Assert.Single(TestHelpers.CurrentFiles());
+        var current = Assert.Single(_data.CurrentFiles());
         Assert.Equal(".jpg", Path.GetExtension(current));
-        Assert.False(File.Exists(TestHelpers.PngPath), "stale current.png should be deleted");
+        Assert.False(File.Exists(_data.PngPath), "stale current.png should be deleted");
     }
 
     [Fact]
@@ -90,17 +82,16 @@ public class SwitchWallpaperTests : IAsyncLifetime, IDisposable
         // Arrange: one wallpaper, no pre-existing current files
         var wallpaperPath = Path.Combine(_wallpaperDir, "test-wallpaper.png");
         TestHelpers.CreateSmallPng(wallpaperPath);
-        TestHelpers.Cleanup(); // ensure no current.png/jpg
         await TestHelpers.WriteSettingsAsync(_store, _wallpaperDir);
 
-        var switcher = new SwitchWallpaper(NullLogger<SwitchWallpaper>.Instance, NoOpWallpaperApplier.Instance, _store, TestHelpers.AppFolders, TestSettingRules.Desktop);
+        var switcher = TestHelpers.CreateSwitcher(_store, _data);
 
         // Act
         var result = await switcher.SwitchToNextAsync();
 
         // Assert
         Assert.NotNull(result);
-        Assert.Single(TestHelpers.CurrentFiles());
+        Assert.Single(_data.CurrentFiles());
     }
 
     [Fact]
@@ -110,7 +101,7 @@ public class SwitchWallpaperTests : IAsyncLifetime, IDisposable
         var missingFolder = Path.Combine(Path.GetTempPath(), $"PaperNexus_Missing_{Guid.NewGuid():N}");
         await TestHelpers.WriteSettingsAsync(_store, missingFolder);
 
-        var switcher = new SwitchWallpaper(NullLogger<SwitchWallpaper>.Instance, NoOpWallpaperApplier.Instance, _store, TestHelpers.AppFolders, TestSettingRules.Desktop);
+        var switcher = TestHelpers.CreateSwitcher(_store, _data);
 
         // Act — should not throw DirectoryNotFoundException
         var result = await switcher.SwitchToNextAsync();
@@ -125,7 +116,6 @@ public class SwitchWallpaperTests : IAsyncLifetime, IDisposable
         // Arrange: one wallpaper, but it is in the banned list
         var wallpaperPath = Path.Combine(_wallpaperDir, "banned.png");
         TestHelpers.CreateSmallPng(wallpaperPath);
-        TestHelpers.Cleanup();
 
         var settings = new WallpaperNexusSettings
         {
@@ -135,7 +125,7 @@ public class SwitchWallpaperTests : IAsyncLifetime, IDisposable
         };
         await _store.WriteAsync(settings);
 
-        var switcher = new SwitchWallpaper(NullLogger<SwitchWallpaper>.Instance, NoOpWallpaperApplier.Instance, _store, TestHelpers.AppFolders, TestSettingRules.Desktop);
+        var switcher = TestHelpers.CreateSwitcher(_store, _data);
 
         // Act
         var result = await switcher.SwitchToNextAsync();
@@ -157,7 +147,6 @@ public class SwitchWallpaperTests : IAsyncLifetime, IDisposable
         TestHelpers.CreateSmallPng(pathA, r: 100);
         TestHelpers.CreateSmallPng(pathB, r: 120);
         TestHelpers.CreateSmallPng(pathC, r: 140);
-        TestHelpers.Cleanup();
 
         var settings = new WallpaperNexusSettings
         {
@@ -169,7 +158,7 @@ public class SwitchWallpaperTests : IAsyncLifetime, IDisposable
         };
         await _store.WriteAsync(settings);
 
-        var switcher = new SwitchWallpaper(NullLogger<SwitchWallpaper>.Instance, NoOpWallpaperApplier.Instance, _store, TestHelpers.AppFolders, TestSettingRules.Desktop);
+        var switcher = TestHelpers.CreateSwitcher(_store, _data);
 
         // Act
         var result = await switcher.SwitchToNextAsync();
@@ -190,7 +179,6 @@ public class SwitchWallpaperTests : IAsyncLifetime, IDisposable
         TestHelpers.CreateSmallPng(pathA, r: 100);
         TestHelpers.CreateSmallPng(pathB, r: 120);
         TestHelpers.CreateSmallPng(pathC, r: 140);
-        TestHelpers.Cleanup();
 
         var settings = new WallpaperNexusSettings
         {
@@ -202,7 +190,7 @@ public class SwitchWallpaperTests : IAsyncLifetime, IDisposable
         };
         await _store.WriteAsync(settings);
 
-        var switcher = new SwitchWallpaper(NullLogger<SwitchWallpaper>.Instance, NoOpWallpaperApplier.Instance, _store, TestHelpers.AppFolders, TestSettingRules.Desktop);
+        var switcher = TestHelpers.CreateSwitcher(_store, _data);
 
         // Act
         var result = await switcher.SwitchToNextAsync();
@@ -223,7 +211,6 @@ public class SwitchWallpaperTests : IAsyncLifetime, IDisposable
         TestHelpers.CreateSmallPng(pathA, r: 100);
         TestHelpers.CreateSmallPng(pathB, r: 120);
         TestHelpers.CreateSmallPng(pathC, r: 140);
-        TestHelpers.Cleanup();
 
         var missingPath = Path.Combine(_wallpaperDir, "deleted.png");
         var settings = new WallpaperNexusSettings
@@ -236,7 +223,7 @@ public class SwitchWallpaperTests : IAsyncLifetime, IDisposable
         };
         await _store.WriteAsync(settings);
 
-        var switcher = new SwitchWallpaper(NullLogger<SwitchWallpaper>.Instance, NoOpWallpaperApplier.Instance, _store, TestHelpers.AppFolders, TestSettingRules.Desktop);
+        var switcher = TestHelpers.CreateSwitcher(_store, _data);
 
         // Act
         var result = await switcher.SwitchToNextAsync();
@@ -254,7 +241,7 @@ public class SwitchWallpaperTests : IAsyncLifetime, IDisposable
         var missingFolder = Path.Combine(Path.GetTempPath(), $"PaperNexus_Missing_{Guid.NewGuid():N}");
         await TestHelpers.WriteSettingsAsync(_store, missingFolder);
 
-        var switcher = new SwitchWallpaper(NullLogger<SwitchWallpaper>.Instance, NoOpWallpaperApplier.Instance, _store, TestHelpers.AppFolders, TestSettingRules.Desktop);
+        var switcher = TestHelpers.CreateSwitcher(_store, _data);
 
         var result = await switcher.SwitchToRandomAsync();
 
@@ -266,7 +253,6 @@ public class SwitchWallpaperTests : IAsyncLifetime, IDisposable
     {
         var wallpaperPath = Path.Combine(_wallpaperDir, "banned.png");
         TestHelpers.CreateSmallPng(wallpaperPath);
-        TestHelpers.Cleanup();
 
         var settings = new WallpaperNexusSettings
         {
@@ -276,7 +262,7 @@ public class SwitchWallpaperTests : IAsyncLifetime, IDisposable
         };
         await _store.WriteAsync(settings);
 
-        var switcher = new SwitchWallpaper(NullLogger<SwitchWallpaper>.Instance, NoOpWallpaperApplier.Instance, _store, TestHelpers.AppFolders, TestSettingRules.Desktop);
+        var switcher = TestHelpers.CreateSwitcher(_store, _data);
 
         var result = await switcher.SwitchToRandomAsync();
 
@@ -292,7 +278,6 @@ public class SwitchWallpaperTests : IAsyncLifetime, IDisposable
         var pathB = Path.Combine(_wallpaperDir, "wall_b.png");
         TestHelpers.CreateSmallPng(pathA, r: 100);
         TestHelpers.CreateSmallPng(pathB, r: 200);
-        TestHelpers.Cleanup();
 
         var settings = new WallpaperNexusSettings
         {
@@ -304,12 +289,11 @@ public class SwitchWallpaperTests : IAsyncLifetime, IDisposable
         };
         await _store.WriteAsync(settings);
 
-        var switcher = new SwitchWallpaper(NullLogger<SwitchWallpaper>.Instance, NoOpWallpaperApplier.Instance, _store, TestHelpers.AppFolders, TestSettingRules.Desktop);
+        var switcher = TestHelpers.CreateSwitcher(_store, _data);
 
         // Act: run many times to ensure randomness never returns the current wallpaper
         for (var i = 0; i < 10; i++)
         {
-            TestHelpers.Cleanup();
             // Re-write settings to keep CurrentWallpaperPath pointing at pathA across iterations
             await _store.WriteAsync(settings);
             var result = await switcher.SwitchToRandomAsync();
@@ -327,7 +311,6 @@ public class SwitchWallpaperTests : IAsyncLifetime, IDisposable
         // falls back to the full list, so the single file must still be returned.
         var pathA = Path.Combine(_wallpaperDir, "sole.png");
         TestHelpers.CreateSmallPng(pathA);
-        TestHelpers.Cleanup();
 
         var settings = new WallpaperNexusSettings
         {
@@ -339,7 +322,7 @@ public class SwitchWallpaperTests : IAsyncLifetime, IDisposable
         };
         await _store.WriteAsync(settings);
 
-        var switcher = new SwitchWallpaper(NullLogger<SwitchWallpaper>.Instance, NoOpWallpaperApplier.Instance, _store, TestHelpers.AppFolders, TestSettingRules.Desktop);
+        var switcher = TestHelpers.CreateSwitcher(_store, _data);
 
         var result = await switcher.SwitchToRandomAsync();
 
@@ -354,10 +337,9 @@ public class SwitchWallpaperTests : IAsyncLifetime, IDisposable
     {
         var wallpaperPath = Path.Combine(_wallpaperDir, "specific.png");
         TestHelpers.CreateSmallPng(wallpaperPath);
-        TestHelpers.Cleanup();
         await TestHelpers.WriteSettingsAsync(_store, _wallpaperDir);
 
-        var switcher = new SwitchWallpaper(NullLogger<SwitchWallpaper>.Instance, NoOpWallpaperApplier.Instance, _store, TestHelpers.AppFolders, TestSettingRules.Desktop);
+        var switcher = TestHelpers.CreateSwitcher(_store, _data);
 
         var result = await switcher.SwitchToSpecificAsync(wallpaperPath);
 
@@ -370,10 +352,9 @@ public class SwitchWallpaperTests : IAsyncLifetime, IDisposable
     {
         // Arrange: path that does not exist on disk
         var missingPath = Path.Combine(_wallpaperDir, "nonexistent.png");
-        TestHelpers.Cleanup();
         await TestHelpers.WriteSettingsAsync(_store, _wallpaperDir);
 
-        var switcher = new SwitchWallpaper(NullLogger<SwitchWallpaper>.Instance, NoOpWallpaperApplier.Instance, _store, TestHelpers.AppFolders, TestSettingRules.Desktop);
+        var switcher = TestHelpers.CreateSwitcher(_store, _data);
 
         var result = await switcher.SwitchToSpecificAsync(missingPath);
 
@@ -389,7 +370,6 @@ public class SwitchWallpaperTests : IAsyncLifetime, IDisposable
         // Exercises the brush/pen creation and img.Clone annotation code path.
         var wallpaperPath = Path.Combine(_wallpaperDir, "annotated - test.png");
         TestHelpers.CreateSmallPng(wallpaperPath);
-        TestHelpers.Cleanup();
 
         var settings = new WallpaperNexusSettings
         {
@@ -408,7 +388,7 @@ public class SwitchWallpaperTests : IAsyncLifetime, IDisposable
         };
         await _store.WriteAsync(settings);
 
-        var switcher = new SwitchWallpaper(NullLogger<SwitchWallpaper>.Instance, NoOpWallpaperApplier.Instance, _store, TestHelpers.AppFolders, TestSettingRules.Desktop);
+        var switcher = TestHelpers.CreateSwitcher(_store, _data);
 
         // Act
         var result = await switcher.SwitchToNextAsync();
@@ -428,7 +408,6 @@ public class SwitchWallpaperTests : IAsyncLifetime, IDisposable
         var pathNorm = Path.Combine(_wallpaperDir, "normal.png");
         TestHelpers.CreateSmallPng(pathFav, r: 100);
         TestHelpers.CreateSmallPng(pathNorm, r: 200);
-        TestHelpers.Cleanup();
 
         var settings = new WallpaperNexusSettings
         {
@@ -446,13 +425,12 @@ public class SwitchWallpaperTests : IAsyncLifetime, IDisposable
             AnnotateWallpaper = false,
         };
 
-        var switcher = new SwitchWallpaper(NullLogger<SwitchWallpaper>.Instance, NoOpWallpaperApplier.Instance, _store, TestHelpers.AppFolders, TestSettingRules.Desktop);
+        var switcher = TestHelpers.CreateSwitcher(_store, _data);
         var favoritePicks = 0;
         const int iterations = 50;
 
         for (var i = 0; i < iterations; i++)
         {
-            TestHelpers.Cleanup();
             await _store.WriteAsync(settings);
             var result = await switcher.SwitchToRandomAsync();
             Assert.NotNull(result);
@@ -478,7 +456,6 @@ public class SwitchWallpaperTests : IAsyncLifetime, IDisposable
         var pathNorm = Path.Combine(_wallpaperDir, "normal.png");
         TestHelpers.CreateSmallPng(pathFav, r: 100);
         TestHelpers.CreateSmallPng(pathNorm, r: 200);
-        TestHelpers.Cleanup();
 
         var settings = new WallpaperNexusSettings
         {
@@ -495,13 +472,12 @@ public class SwitchWallpaperTests : IAsyncLifetime, IDisposable
             AnnotateWallpaper = false,
         };
 
-        var switcher = new SwitchWallpaper(NullLogger<SwitchWallpaper>.Instance, NoOpWallpaperApplier.Instance, _store, TestHelpers.AppFolders, TestSettingRules.Desktop);
+        var switcher = TestHelpers.CreateSwitcher(_store, _data);
         var normalPicks = 0;
         const int iterations = 40;
 
         for (var i = 0; i < iterations; i++)
         {
-            TestHelpers.Cleanup();
             await _store.WriteAsync(settings);
             var result = await switcher.SwitchToRandomAsync();
             Assert.NotNull(result);

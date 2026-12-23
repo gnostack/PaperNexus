@@ -13,6 +13,7 @@ public sealed class WallpaperConfigFailureTests : IDisposable
     private const string CheckSpace = " Check your free space and try again.";
 
     private readonly SettingsStore _realStore = TestHelpers.CreateSettingsStore();
+    private readonly TestDataFolder _data = new();
     private readonly FailingStore _store;
     private readonly RecordingLogger<WallpaperConfigViewModel> _logger = new();
     private readonly Broken _broken = new();
@@ -22,7 +23,11 @@ public sealed class WallpaperConfigFailureTests : IDisposable
         _store = new FailingStore(_realStore);
     }
 
-    public void Dispose() => TestHelpers.DeleteSettingsStore(_realStore);
+    public void Dispose()
+    {
+        TestHelpers.DeleteSettingsStore(_realStore);
+        _data.Dispose();
+    }
 
     private async Task<WallpaperConfigViewModel> CreateAsync()
     {
@@ -34,7 +39,7 @@ public sealed class WallpaperConfigFailureTests : IDisposable
             Sources = [new WallpaperSource { Name = "Lakes", Url = "https://feeds.test/f", IsEnabled = true }],
         });
         var viewModel = TestHelpers.CreateViewModel(
-            _store, downloader: _broken, pictures: _broken, switcher: _broken, updates: _broken, opener: _broken, logger: _logger);
+            _store, _data, downloader: _broken, pictures: _broken, switcher: _broken, updates: _broken, opener: _broken, logger: _logger);
         await viewModel.LoadAsync();
         _store.UpdatesBeforeFailing = 0;
         return viewModel;
