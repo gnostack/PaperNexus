@@ -116,9 +116,16 @@
                                 </v:OnOffButton>
                                 <Button Classes="icon"
                                         Click="DeleteWallpaper_Click"
-                                        IsEnabled="{Binding CurrentWallpaperPath, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                         ToolTip.Tip="Delete current wallpaper"
                                         Padding="5,4">
+                                    <!-- Dimmed with no wallpaper, and while a delete runs, as a
+                                         button bound to its command is -->
+                                    <Button.IsEnabled>
+                                        <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                            <Binding Path="CurrentWallpaperPath" Converter="{x:Static StringConverters.IsNotNullOrEmpty}"/>
+                                            <Binding Path="!DeleteCurrentWallpaperCommand.IsRunning"/>
+                                        </MultiBinding>
+                                    </Button.IsEnabled>
                                     <PathIcon Data="M9 3H15L16 4H20V6H4V4H8L9 3ZM5 7H19L18.1 20.1C18 21.2 17.1 22 16 22H8C6.9 22 6 21.2 5.9 20.1L5 7ZM10 10V19H12V10H10ZM14 10V19H16V10H14Z"
                                               Width="12" Height="12"
                                               Foreground="#E06C75"/>
@@ -706,7 +713,16 @@
         <!-- Footer -->
         <StackPanel Grid.Row="1" Spacing="8" Margin="0,14,0,0">
             <Grid ColumnDefinitions="*,Auto,6,Auto,4,Auto,4,Auto,6,Auto,6,Auto">
-                <TextBlock Grid.Column="0" Text="{Binding StatusMessage}" Foreground="{Binding StatusForeground}" TextWrapping="Wrap" FontSize="12" VerticalAlignment="Bottom"/>
+                <!-- What each action came to. The buttons set the row's height: the negative margins
+                     let the line's cross (24) and its second row of words reach into the gap above
+                     the footer, so nothing moves when a line comes or goes (issue #278). -->
+                <v:StatusLineView Grid.Column="0"
+                                  DataContext="{Binding Status}"
+                                  FontSize="12"
+                                  MinHeight="24"
+                                  Margin="0,-12,0,-2"
+                                  HorizontalAlignment="Left"
+                                  VerticalAlignment="Bottom"/>
                 <Button Grid.Column="1"
                         Click="FactoryReset_Click"
                         IsVisible="{Binding Debug.DebugMode}"

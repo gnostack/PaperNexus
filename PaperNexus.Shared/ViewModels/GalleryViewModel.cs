@@ -82,6 +82,7 @@ public sealed class GalleryViewModel : PictureListViewModel
     // as on the desktop.
     private async Task ToggleFavoriteAsync(GalleryItem item)
     {
+        var started = ActionStart.Now();
         var makeFavorite = !item.IsFavorite;
         try
         {
@@ -89,30 +90,34 @@ public sealed class GalleryViewModel : PictureListViewModel
             item.IsFavorite = makeFavorite;
             var milestone = makeFavorite ? EasterEggShows.Favorite(favoriteCount) : null;
             if (milestone is not null)
+            {
                 _easterEggs.Request(milestone);
+                Status.ActionWorked(started);
+            }
             else
-                ShowStatus(makeFavorite ? AddedText : RemovedText, StatusTone.Success);
+                Status.Show(makeFavorite ? AddedText : RemovedText, StatusTone.Success, started);
         }
         catch (Exception ex)
         {
             Logger.LogError(ex, "Updating favorites for {Path} failed.", item.FilePath);
-            ShowStatus(FailureSentences.FavoriteNotSaved(makeFavorite), StatusTone.Error);
+            Status.ShowFailure(FailureSentences.FavoriteNotSaved(makeFavorite));
         }
     }
 
     private async Task ToggleBanAsync(GalleryItem item)
     {
+        var started = ActionStart.Now();
         var ban = !item.IsBanned;
         try
         {
             await Library.SetBannedAsync(item.FilePath, ban);
             item.IsBanned = ban;
-            ShowStatus(ban ? BannedText : UnbannedText, StatusTone.Success);
+            Status.Show(ban ? BannedText : UnbannedText, StatusTone.Success, started);
         }
         catch (Exception ex)
         {
             Logger.LogError(ex, "Updating the ban list for {Path} failed.", item.FilePath);
-            ShowStatus(FailureSentences.BanNotSaved(ban), StatusTone.Error);
+            Status.ShowFailure(FailureSentences.BanNotSaved(ban));
         }
     }
 
@@ -120,6 +125,7 @@ public sealed class GalleryViewModel : PictureListViewModel
     // sets the next one.
     private async Task DeleteAsync(GalleryItem item)
     {
+        var started = ActionStart.Now();
         try
         {
             var outcome = await Library.DeleteAsync(item.FilePath);
@@ -127,12 +133,12 @@ public sealed class GalleryViewModel : PictureListViewModel
             var message = outcome.SwitchedTo is not null
                 ? $"Deleted and switched to: {WallpaperDisplayName.FromPath(outcome.SwitchedTo)}"
                 : DeletedText;
-            ShowStatus(message, StatusTone.Success);
+            Status.Show(message, StatusTone.Success, started);
         }
         catch (Exception ex)
         {
             Logger.LogError(ex, "Deleting {Path} failed.", item.FilePath);
-            ShowStatus(FailureSentences.WallpaperDelete(ex), StatusTone.Error);
+            Status.ShowFailure(FailureSentences.WallpaperDelete(ex));
         }
     }
 }

@@ -264,7 +264,6 @@ public class FifteenMinuteRuleTests : IDisposable
         var line = Assert.Single(reports);
         Assert.Equal(SlideshowSettingsViewModel.TooFastSentence, line.Text);
         Assert.Equal(StatusTone.Error, line.Tone);
-        Assert.True(line.Holds);
         Assert.Equal(before, await File.ReadAllTextAsync(_store.FilePath));
     }
 

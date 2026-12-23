@@ -1,0 +1,17 @@
+<!-- The phone's sizes for the status line's strip under a tab's list (the shared StatusLineView): a
+     48 dp touch target for the cross, text that follows the phone's font size, all of its words
+     however many lines they take, and no tick or cross before them. -->
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:PaperNexus.Views">
+
+    <Style Selector="views|StatusLineView">
+        <Setter Property="Background" Value="#1E1E1E"/>
+        <Setter Property="TextMargin" Value="16,12"/>
+        <Setter Property="ButtonSize" Value="48"/>
+        <Setter Property="IconSize" Value="20"/>
+        <Setter Property="MaxLines" Value="0"/>
+        <Setter Property="ShowsMarks" Value="False"/>
+        <Setter Property="FontSize" Value="{DynamicResource LabelFontSize}"/>
+    </Style>
+</Styles>

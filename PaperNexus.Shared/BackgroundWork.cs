@@ -234,9 +234,10 @@ public sealed class BackgroundWork : IHostedService, IScheduledWorkFailures, IAd
             ScheduledFor = occurrence,
         };
         await _timerStore.SaveContextAsync(SlideshowJobName, context).ConfigureAwait(false);
-        if (last.LastExecutionSucceeded == (error is null) && last.StartedAt is not null)
-            return;
-        Changed?.Invoke();
+        // Each failed run is news, also after another one: the person may have closed that one's line
+        var failedBefore = last.StartedAt is not null && !last.LastExecutionSucceeded;
+        if (failedBefore || error is not null)
+            Changed?.Invoke();
     }
 
     // A change asked for from the phone's long-press menu: "Next Wallpaper" (random false) or
@@ -353,20 +354,19 @@ public sealed class BackgroundWork : IHostedService, IScheduledWorkFailures, IAd
         }
     }
 
-    public async Task<bool> SlideshowChangeFailedAsync()
+    public async Task<DateTimeOffset?> SlideshowChangeFailedAtAsync()
     {
         var last = await _timerStore.LoadContextAsync(SlideshowJobName).ConfigureAwait(false);
-        var failed = last.StartedAt is not null && !last.LastExecutionSucceeded;
-        return failed;
+        return last.LastExecutionSucceeded ? null : last.StartedAt;
     }
 
-    public async Task<DownloadOutcome?> ScheduledDownloadFailureAsync()
+    public async Task<ScheduledDownloadFailure?> ScheduledDownloadFailureAsync()
     {
         var last = await _timerStore.LoadContextAsync(DownloadsJobName).ConfigureAwait(false);
-        if (last.StartedAt is null || last.LastExecutionSucceeded || last.SourcesTried is not { } tried)
+        if (last.StartedAt is not { } startedAt || last.LastExecutionSucceeded || last.SourcesTried is not { } tried)
             return null;
         var outcome = new DownloadOutcome(tried, last.SourcesFailed ?? 0);
-        return outcome;
+        return new ScheduledDownloadFailure(outcome, startedAt);
     }
 
     // The person's Download now covers every enabled source; when none failed, the last run

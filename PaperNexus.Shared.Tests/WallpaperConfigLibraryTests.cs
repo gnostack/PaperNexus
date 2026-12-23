@@ -36,8 +36,7 @@ public class WallpaperConfigLibraryTests : IDisposable
         return path;
     }
 
-    // The window's commands hold their message for three seconds before returning, so the
-    // tests wait for the message rather than for the command.
+    // The tests start a command as a button does and wait for its message.
     private static async Task WaitForAsync(Func<bool> condition)
     {
         for (var i = 0; i < 100 && !condition(); i++)
@@ -51,7 +50,7 @@ public class WallpaperConfigLibraryTests : IDisposable
         var vm = TestHelpers.CreateViewModel(_store);
         await vm.LoadAsync();
         vm.LoadGalleryCommand.Execute(null);
-        await WaitForAsync(() => vm.StatusMessage.EndsWith("loaded."));
+        await WaitForAsync(() => vm.Status.MarkedMessage.EndsWith("loaded."));
         return vm;
     }
 
@@ -63,7 +62,7 @@ public class WallpaperConfigLibraryTests : IDisposable
         var vm = await OpenWindowAsync(a);
 
         Assert.Equal([b, a], vm.GalleryItems.Select(g => g.FilePath));
-        Assert.Equal("✓ 2 images loaded.", vm.StatusMessage);
+        Assert.Equal("✓ 2 images loaded.", vm.Status.MarkedMessage);
         vm.Cleanup();
     }
 
@@ -85,7 +84,7 @@ public class WallpaperConfigLibraryTests : IDisposable
         vm.GalleryItems[1].ToggleBanCommand.Execute(null);
         await WaitForAsync(() => vm.GalleryItems[1].IsFavorite && vm.GalleryItems[1].IsBanned);
         vm.GalleryItems[0].DeleteCommand.Execute(null);
-        await WaitForAsync(() => vm.StatusMessage == "✓ Wallpaper deleted.");
+        await WaitForAsync(() => vm.Status.MarkedMessage == "✓ Wallpaper deleted.");
         Assert.Equal([green], vm.GalleryItems.Select(g => g.FilePath));
         Assert.False(File.Exists(blue));
 
@@ -96,7 +95,7 @@ public class WallpaperConfigLibraryTests : IDisposable
         var hill = AddPicture("Hill - d.png");
         var frozen = AddPicture("Frozen lake - e.png", minutesAgo: 2);
         vm.LoadGalleryCommand.Execute(null);
-        await WaitForAsync(() => vm.StatusMessage == "✓ 4 images loaded.");
+        await WaitForAsync(() => vm.Status.MarkedMessage == "✓ 4 images loaded.");
         Assert.Equal([frozen, green], vm.GalleryItems.Select(g => g.FilePath));
 
         vm.GallerySearch.ClearSearch();
@@ -159,7 +158,7 @@ public class WallpaperConfigLibraryTests : IDisposable
 
         vm.LoadGalleryCommand.Execute(null);
 
-        await WaitForAsync(() => vm.StatusMessage == "✗ Wallpapers folder not configured or not found.");
+        await WaitForAsync(() => vm.Status.MarkedMessage == "✗ Wallpapers folder not configured or not found.");
         vm.Cleanup();
     }
 
@@ -170,14 +169,14 @@ public class WallpaperConfigLibraryTests : IDisposable
         var a = AddPicture("A - a.png");
         var b = AddPicture("B - b.png");
         var vm = await OpenWindowAsync(a);
-        await WaitForAsync(() => vm.StatusMessage == string.Empty);
+        await WaitForAsync(() => vm.Status.MarkedMessage == string.Empty);
         var card = vm.GalleryItems.Single(g => g.FilePath == b);
 
         await card.ToggleFavoriteCommand.ExecuteAsync(null);
 
         Assert.True(card.IsFavorite);
         Assert.Equal([b], vm.FavoriteWallpapers.Select(f => f.FilePath));
-        Assert.Equal(string.Empty, vm.StatusMessage);
+        Assert.Equal(string.Empty, vm.Status.MarkedMessage);
         Assert.Equal([b], (await _store.LoadAsync()).FavoriteWallpapers);
         vm.Cleanup();
     }
@@ -198,7 +197,7 @@ public class WallpaperConfigLibraryTests : IDisposable
 
         vm.FavoriteWallpapers[0].ToggleFavoriteCommand.Execute(null);
 
-        await WaitForAsync(() => vm.StatusMessage == "✓ Removed from favorites.");
+        await WaitForAsync(() => vm.Status.MarkedMessage == "✓ Removed from favorites.");
         Assert.False(vm.GalleryItems[0].IsFavorite);
         Assert.False(vm.IsCurrentWallpaperFavorited);
         Assert.Empty(vm.FavoriteWallpapers);
@@ -211,13 +210,13 @@ public class WallpaperConfigLibraryTests : IDisposable
         var a = AddPicture("A - a.png");
         var b = AddPicture("B - b.png");
         var vm = await OpenWindowAsync(a);
-        await WaitForAsync(() => vm.StatusMessage == string.Empty);
+        await WaitForAsync(() => vm.Status.MarkedMessage == string.Empty);
         var card = vm.GalleryItems.Single(g => g.FilePath == b);
 
         await card.ToggleBanCommand.ExecuteAsync(null);
 
         Assert.True(card.IsBanned);
-        Assert.Equal(string.Empty, vm.StatusMessage);
+        Assert.Equal(string.Empty, vm.Status.MarkedMessage);
         Assert.Equal([b], (await _store.LoadAsync()).BannedWallpapers);
         vm.Cleanup();
     }
@@ -231,7 +230,7 @@ public class WallpaperConfigLibraryTests : IDisposable
 
         vm.GalleryItems.Single(g => g.FilePath == b).DeleteCommand.Execute(null);
 
-        await WaitForAsync(() => vm.StatusMessage == "✓ Deleted and switched to: A");
+        await WaitForAsync(() => vm.Status.MarkedMessage == "✓ Deleted and switched to: A");
         Assert.Equal(a, vm.CurrentWallpaperPath);
         Assert.Equal([a], vm.GalleryItems.Select(g => g.FilePath));
         vm.Cleanup();
@@ -257,7 +256,7 @@ public class WallpaperConfigLibraryTests : IDisposable
 
         vm.DeleteCurrentWallpaperCommand.Execute(null);
 
-        await WaitForAsync(() => vm.StatusMessage == "✓ Deleted and switched to: A");
+        await WaitForAsync(() => vm.Status.MarkedMessage == "✓ Deleted and switched to: A");
         var saved = await _store.LoadAsync();
         Assert.False(File.Exists(b));
         Assert.Empty(saved.FavoriteWallpapers);
@@ -277,7 +276,7 @@ public class WallpaperConfigLibraryTests : IDisposable
 
         vm.DeleteCurrentWallpaperCommand.Execute(null);
 
-        await WaitForAsync(() => vm.StatusMessage == "✓ Wallpaper deleted. No more wallpapers in folder.");
+        await WaitForAsync(() => vm.Status.MarkedMessage == "✓ Wallpaper deleted. No more wallpapers in folder.");
         Assert.Equal("(none)", vm.CurrentWallpaperName);
         vm.Cleanup();
     }

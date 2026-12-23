@@ -49,8 +49,7 @@ public class ViewModelCleanupTests : IAsyncLifetime, IDisposable
     }
 
     // Regression guard: calling Cleanup() while a debounced save is still pending must not throw
-    // ObjectDisposedException. Before the fix, _statusCts was disposed before SaveSettingsAsync
-    // completed, so ShowTransientStatusAsync would crash when it tried to Cancel() the disposed CTS.
+    // ObjectDisposedException from the status line, which the save reports to after the cleanup.
     [Fact]
     public async Task Cleanup_WithPendingSave_DoesNotThrow()
     {
@@ -61,9 +60,7 @@ public class ViewModelCleanupTests : IAsyncLifetime, IDisposable
         vm.Download.RetentionDays = 30;
 
         // Act: Cleanup() is called synchronously before the debounce delay elapses.
-        // The pending save task is fired as fire-and-forget; it must not produce an
-        // unobserved ObjectDisposedException from calling ShowTransientStatusAsync
-        // on a CTS that was already disposed by Cleanup().
+        // The pending save is fire-and-forget; it must not produce an unobserved exception.
         var ex = Record.Exception(() => vm.Cleanup());
 
         Assert.Null(ex);
@@ -73,24 +70,19 @@ public class ViewModelCleanupTests : IAsyncLifetime, IDisposable
         await Task.Delay(1000);
     }
 
-    // Verifies that ShowTransientStatusAsync called after Cleanup does not throw
-    // an ObjectDisposedException — the fresh CTS created in Cleanup allows the method
-    // to complete without crashing the in-flight SaveSettingsAsync task.
+    // A group's save still in flight when the window closes reports to the line afterwards; that
+    // must not throw.
     [Fact]
-    public async Task ShowTransientStatus_AfterCleanup_DoesNotThrow()
+    public async Task ALineShownAfterCleanup_DoesNotThrow()
     {
         var vm = TestHelpers.CreateViewModel(_store);
-
-        // Arm a pending save and flush it via Cleanup; this leaves a fresh _statusCts in place
         vm.Download.RetentionDays = 30;
         vm.Cleanup();
 
-        // If the in-flight save calls ShowTransientStatusAsync after Cleanup, it must not throw.
-        // Simulate that path directly: the fresh CTS should be usable.
-        await vm.ShowTransientStatusAsync("test", durationMs: 1);
+        var ex = Record.Exception(() => vm.Status.Show("test", StatusTone.Success, ActionStart.Now(), durationMs: 1));
 
-        // Wait for the in-flight SaveSettingsAsync to finish so it releases settings.json
-        // before the next test in the [Collection("Wallpaper")] group runs.
+        Assert.Null(ex);
+        // Wait for the in-flight save to finish so it releases settings.json before the next test
         await Task.Delay(1000);
     }
 }

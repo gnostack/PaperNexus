@@ -44,12 +44,12 @@ public sealed class WallpaperConfigFailureTests : IDisposable
     private async Task AssertFailsAsync(WallpaperConfigViewModel viewModel, Func<object?> start, string expected)
     {
         _logger.Entries.Clear();
-        viewModel.StatusMessage = string.Empty;
+        viewModel.Status.Clear();
 
         start();
 
-        await TestHelpers.WaitUntilAsync(() => Task.FromResult(viewModel.StatusMessage.StartsWith('✗')));
-        Assert.Equal("✗ " + expected, viewModel.StatusMessage);
+        await TestHelpers.WaitUntilAsync(() => Task.FromResult(viewModel.Status.MarkedMessage.StartsWith('✗')));
+        Assert.Equal("✗ " + expected, viewModel.Status.MarkedMessage);
         Assert.Contains(Detail, Assert.Single(_logger.Entries));
     }
 

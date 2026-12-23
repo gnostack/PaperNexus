@@ -58,8 +58,8 @@ public class CurrentWallpaperViewModelTests : IDisposable
 
         await viewModel.EnsureLoadedAsync();
 
-        Assert.Equal("The slideshow could not change the wallpaper. Tap Next to try again.", viewModel.ErrorMessage);
-        Assert.True(viewModel.HasError);
+        Assert.Equal("The slideshow could not change the wallpaper. Tap Next to try again.", viewModel.Status.Message);
+        Assert.True(viewModel.Status.CanClose);
     }
 
     [Fact]
@@ -71,7 +71,7 @@ public class CurrentWallpaperViewModelTests : IDisposable
 
         await viewModel.EnsureLoadedAsync();
 
-        Assert.Null(viewModel.ErrorMessage);
+        Assert.Null(viewModel.Status.Message);
     }
 
     [Fact]
@@ -88,7 +88,7 @@ public class CurrentWallpaperViewModelTests : IDisposable
         failures.SlideshowFailed = false;
         failures.RaiseChanged();
 
-        await WaitUntilAsync(() => viewModel.ErrorMessage is null);
+        await WaitUntilAsync(() => viewModel.Status.Message is null);
     }
 
     [Fact]
@@ -102,7 +102,107 @@ public class CurrentWallpaperViewModelTests : IDisposable
 
         await viewModel.NextCommand.ExecuteAsync(null);
 
-        Assert.Null(viewModel.ErrorMessage);
+        Assert.Null(viewModel.Status.Message);
+    }
+
+    // The background work also raises Changed for the downloads, which is no news about changes.
+    [Fact]
+    public async Task TheLine_OnceClosed_StaysAwayForThatRun_AndComesBackForTheNextFailedOne()
+    {
+        var path = AddPicture("a.png");
+        await _store.UpdateAsync(s => s.CurrentWallpaperPath = path);
+        var failures = new FakeScheduledFailures { SlideshowFailed = true };
+        using var viewModel = CreateViewModel(failures);
+        await viewModel.EnsureLoadedAsync();
+        viewModel.Status.Clear();
+
+        failures.RaiseChanged();
+        await Task.Delay(100);
+        Assert.False(viewModel.Status.IsShown);
+
+        failures.FailedRunAt = failures.FailedRunAt.AddHours(1);
+        failures.RaiseChanged();
+
+        await WaitUntilAsync(() => viewModel.Status.Message == CurrentWallpaperViewModel.SlideshowFailedText);
+    }
+
+    // The attempt made on opening is newer than the slideshow's failure.
+    [Fact]
+    public async Task Load_TheFirstWallpaperIsRefused_SaysThat_OverAnEarlierSlideshowFailure()
+    {
+        AddPicture("a.png");
+        await TestHelpers.WriteSettingsAsync(_store, _wallpaperDir);
+        _switcher.Refuses = true;
+        using var viewModel = CreateViewModel(new FakeScheduledFailures { SlideshowFailed = true });
+
+        await viewModel.LoadAsync();
+
+        Assert.Equal(FailureSentences.WallpaperNotChanged, viewModel.Status.Message);
+    }
+
+    // One line (issue #278): a heart that works takes the place of a change that failed, and the
+    // other way round.
+    [Fact]
+    public async Task AFailedChange_IsReplacedByAHeartThatWorks()
+    {
+        var path = AddPicture("One - a.png");
+        AddPicture("Two - b.png");
+        await TestHelpers.WriteSettingsAsync(_store, _wallpaperDir, currentWallpaperPath: path);
+        await _store.UpdateAsync(latest => latest.FavoriteWallpapers.Add(EarlierFavorite));
+        using var viewModel = CreateViewModel();
+        await viewModel.LoadAsync();
+        _switcher.Refuses = true;
+        await viewModel.NextCommand.ExecuteAsync(null);
+        Assert.Equal(FailureSentences.WallpaperNotChanged, viewModel.Status.Message);
+
+        await viewModel.ToggleFavoriteCommand.ExecuteAsync(null);
+        Assert.Equal("Added to favorites.", viewModel.Status.Message);
+        Assert.True(viewModel.Status.IsSuccess);
+
+        await viewModel.NextCommand.ExecuteAsync(null);
+        Assert.Equal(FailureSentences.WallpaperNotChanged, viewModel.Status.Message);
+    }
+
+    // A change already running when a heart fails works without taking the heart's failure away.
+    [Fact]
+    public async Task AFailedHeart_StaysWhenAnEarlierChangeWorks_AndALaterOneTakesItAway()
+    {
+        var path = AddPicture("One - a.png");
+        AddPicture("Two - b.png");
+        await TestHelpers.WriteSettingsAsync(_store, _wallpaperDir, currentWallpaperPath: path);
+        using var viewModel = CreateViewModel();
+        await viewModel.LoadAsync();
+        _switcher.Gate = new TaskCompletionSource();
+        var change = viewModel.NextCommand.ExecuteAsync(null);
+        var failure = FailureSentences.FavoriteNotSaved(adding: true);
+        viewModel.Status.ShowFailure(failure);
+
+        _switcher.Gate.SetResult();
+        await change;
+        Assert.Equal("Two", viewModel.Title);
+        Assert.Equal(failure, viewModel.Status.Message);
+
+        await viewModel.NextCommand.ExecuteAsync(null);
+        Assert.False(viewModel.Status.IsShown);
+    }
+
+    // The shown picture is not the saved current one, so the tab itself sets the next: the one
+    // line says both halves.
+    [Fact]
+    public async Task Delete_ThenTheNextIsRefused_SaysTheWallpaperIsDeleted()
+    {
+        var one = AddPicture("One - a.png");
+        AddPicture("Two - b.png");
+        await TestHelpers.WriteSettingsAsync(_store, _wallpaperDir, currentWallpaperPath: one);
+        using var viewModel = CreateViewModel();
+        await viewModel.LoadAsync();
+        await _store.UpdateAsync(s => s.CurrentWallpaperPath = string.Empty);
+        _switcher.Refuses = true;
+
+        await viewModel.DeleteCommand.ExecuteAsync(null);
+
+        Assert.False(File.Exists(one));
+        Assert.Equal(FailureSentences.WallpaperDeletedNextNotSet, viewModel.Status.Message);
     }
 
     private static async Task WaitUntilAsync(Func<bool> condition)
@@ -142,7 +242,7 @@ public class CurrentWallpaperViewModelTests : IDisposable
         Assert.True(viewModel.IsFavorite);
         Assert.True(viewModel.CanSwitch);
         Assert.True(viewModel.CanFavorite);
-        Assert.False(viewModel.HasError);
+        Assert.False(viewModel.Status.IsShown);
         Assert.Equal(0, _switcher.Switches);
     }
 
@@ -254,31 +354,33 @@ public class CurrentWallpaperViewModelTests : IDisposable
 
         await viewModel.NextCommand.ExecuteAsync(null);
 
-        Assert.Equal(FailureSentences.WallpaperNotChanged, viewModel.ErrorMessage);
-        Assert.True(viewModel.HasError);
+        Assert.Equal(FailureSentences.WallpaperNotChanged, viewModel.Status.Message);
+        Assert.True(viewModel.Status.CanClose);
         Assert.Equal("One", viewModel.Title);
         Assert.True(viewModel.CanSwitch);
 
-        // The next change that works clears the red line
+        // The next change that works takes it away
         _switcher.Refuses = false;
         await viewModel.NextCommand.ExecuteAsync(null);
-        Assert.False(viewModel.HasError);
+        Assert.False(viewModel.Status.IsShown);
         Assert.Equal("Two", viewModel.Title);
     }
 
-    // A phone that forbids changing the wallpaper shows the red line and keeps Next and
-    // Random dimmed; the first wallpaper is not attempted.
+    // On a phone that forbids changing the wallpaper the view shows its lasting sentence, Next and
+    // Random stay dimmed and the first wallpaper is not attempted. Nothing on the status line can
+    // be closed, and a failed slideshow change adds nothing to it.
     [Fact]
-    public async Task Load_ChangesNotAllowed_ShowsTheRedLineAndKeepsTheButtonsDimmed()
+    public async Task Load_ChangesNotAllowed_IsAStateAndKeepsTheButtonsDimmed()
     {
         AddPicture("One - a.png");
         await TestHelpers.WriteSettingsAsync(_store, _wallpaperDir);
         _applier.CanSetWallpaper = false;
-        using var viewModel = CreateViewModel();
+        using var viewModel = CreateViewModel(new FakeScheduledFailures { SlideshowFailed = true });
 
         await viewModel.LoadAsync();
 
-        Assert.Equal(CurrentWallpaperViewModel.NotAllowedText, viewModel.ErrorMessage);
+        Assert.False(viewModel.IsSwitchingAllowed);
+        Assert.False(viewModel.Status.IsShown);
         Assert.False(viewModel.CanSwitch);
         Assert.Equal(0, _switcher.Switches);
         Assert.Equal(CurrentWallpaperState.NoWallpaper, viewModel.State);
