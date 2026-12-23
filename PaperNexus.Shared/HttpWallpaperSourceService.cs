@@ -38,7 +38,8 @@ public class HttpWallpaperSourceService
         if (!getResponse.IsSuccessStatusCode)
         {
             var msg = await getResponse.Content.ReadAsStringAsync(cancellationToken);
-            throw new HttpRequestException($"HTTP {(int)getResponse.StatusCode} {getResponse.StatusCode} from '{source.Url}': {msg}");
+            // The status tells the source form's Test that the website answered (SourceTestProblems)
+            throw new HttpRequestException($"HTTP {(int)getResponse.StatusCode} {getResponse.StatusCode} from '{source.Url}': {msg}", null, getResponse.StatusCode);
         }
 
         var json = await getResponse.Content.ReadAsStringAsync(cancellationToken);
@@ -56,6 +57,20 @@ public class HttpWallpaperSourceService
 
         _logger.LogInformation("Got {Count} image(s) from '{Name}' in {Elapsed}", images.Count, source.Name, watch.Elapsed);
         return images;
+    }
+
+    // Whether a JPath expression can be read at all, whatever feed it is used on.
+    internal static bool IsValidJPath(string jpath)
+    {
+        try
+        {
+            _ = new JObject().SelectTokens(jpath).ToList();
+            return true;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
     }
 
     // Uses the source's JPath expressions to extract parallel lists of image URLs and titles

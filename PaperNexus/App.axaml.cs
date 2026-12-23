@@ -209,7 +209,7 @@ public partial class App : Application
                 await Dispatcher.UIThread.InvokeAsync(() =>
                 {
                     if (_mainWindow?.DataContext is WallpaperConfigViewModel vm)
-                        _ = vm.ShowTransientStatusAsync($"✗ Error switching wallpaper: {ex.Message}");
+                        _ = vm.ShowTransientStatusAsync("✗ " + FailureSentences.WallpaperChange(ex));
                 });
             }
         };
@@ -243,7 +243,7 @@ public partial class App : Application
                 await Dispatcher.UIThread.InvokeAsync(() =>
                 {
                     if (_mainWindow?.DataContext is WallpaperConfigViewModel vm)
-                        _ = vm.ShowTransientStatusAsync($"✗ Error switching wallpaper: {ex.Message}");
+                        _ = vm.ShowTransientStatusAsync("✗ " + FailureSentences.WallpaperChange(ex));
                 });
             }
         };

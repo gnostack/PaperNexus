@@ -41,7 +41,6 @@ public partial class CurrentWallpaperViewModel : ObservableObject, IDisposable
     public const string DownloadingText = "No wallpapers yet. Downloading…";
     public const string DownloadFailedText = "Could not download wallpapers. Check your connection.";
     public const string NotAllowedText = "This phone does not allow apps to change the wallpaper.";
-    public const string SwitchFailedText = "Could not change the wallpaper. Try again.";
     public const string SlideshowFailedText = "The slideshow could not change the wallpaper. Tap Next to try again.";
     public const string AddedText = "Added to favorites.";
     public const string RemovedText = "Removed from favorites.";
@@ -262,7 +261,7 @@ public partial class CurrentWallpaperViewModel : ObservableObject, IDisposable
         {
             // The heart keeps showing what is saved
             _logger.LogError(ex, "Failed to update favorites for {Path}.", path);
-            ShowStatus($"Error updating favorites: {ex.Message}", StatusTone.Error);
+            ShowStatus(FailureSentences.FavoriteNotSaved(makeFavorite), StatusTone.Error);
         }
     }
 
@@ -277,9 +276,12 @@ public partial class CurrentWallpaperViewModel : ObservableObject, IDisposable
 
         IsWorking = true;
         _deleting = true;
+        // What went wrong after this is only that no next wallpaper was set
+        var deleted = false;
         try
         {
             var outcome = await _library.DeleteAsync(path);
+            deleted = true;
             if (outcome.SwitchedTo is not null)
             {
                 await ShowWallpaperAsync(outcome.SwitchedTo);
@@ -305,7 +307,8 @@ public partial class CurrentWallpaperViewModel : ObservableObject, IDisposable
         catch (Exception ex)
         {
             _logger.LogError(ex, "Deleting the wallpaper {Path} failed.", path);
-            ShowStatus($"Error deleting wallpaper: {ex.Message}", StatusTone.Error);
+            var sentence = deleted ? FailureSentences.WallpaperDeletedNextNotSet : FailureSentences.WallpaperDelete(ex);
+            ShowStatus(sentence, StatusTone.Error);
         }
         finally
         {
@@ -384,7 +387,7 @@ public partial class CurrentWallpaperViewModel : ObservableObject, IDisposable
         catch (Exception ex)
         {
             _logger.LogError(ex, "Changing the wallpaper failed.");
-            ErrorMessage = SwitchFailedText;
+            ErrorMessage = FailureSentences.WallpaperChange(ex);
             return true;
         }
     }

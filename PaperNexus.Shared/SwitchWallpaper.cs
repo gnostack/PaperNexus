@@ -38,6 +38,16 @@ public sealed class WallpaperRefusedException : Exception
     public string WallpaperPath { get; }
 }
 
+// The device shows the new wallpaper, but saving which one it is failed: the app still names the
+// previous one as current.
+public sealed class WallpaperNotSavedException : Exception
+{
+    public WallpaperNotSavedException(Exception inner)
+        : base("The wallpaper was changed but could not be saved as the current one.", inner)
+    {
+    }
+}
+
 internal sealed class SwitchWallpaper : ISwitchWallpaper, IAddSingleton<ISwitchWallpaper>
 {
     // The processed wallpaper written to the data folder, as PNG or JPEG.
@@ -255,7 +265,8 @@ internal sealed class SwitchWallpaper : ISwitchWallpaper, IAddSingleton<ISwitchW
     // When the device wants a canvas (the phone), the picture is fitted to it; the phone draws
     // no title (IDeviceSettingRules.DrawsWallpaperTitle).
     // A wallpaper the device refuses is not recorded: WallpaperRefusedException is thrown
-    // before the settings are saved or WallpaperChanged is raised.
+    // before the settings are saved or WallpaperChanged is raised. A wallpaper the device took but
+    // the settings could not record throws WallpaperNotSavedException.
     private async Task<string?> ApplyWallpaperAsync(string next, WallpaperNexusSettings settings)
     {
         // Strip the URL-stem suffix (" - <urlfile>") that was added during download to recover the human-readable title
@@ -313,7 +324,14 @@ internal sealed class SwitchWallpaper : ISwitchWallpaper, IAddSingleton<ISwitchW
         // Persist the original source path (not the processed current.* path) so ordering is stable across restarts.
         // Only the current wallpaper is written: the settings read at the start of the switch
         // are seconds old by now, and anything saved meanwhile (a favorite, a ban) must stay.
-        await _settingsStore.UpdateAsync(latest => latest.CurrentWallpaperPath = next).ConfigureAwait(false);
+        try
+        {
+            await _settingsStore.UpdateAsync(latest => latest.CurrentWallpaperPath = next).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            throw new WallpaperNotSavedException(ex);
+        }
         WallpaperChanged?.Invoke(next);
         return next;
     }

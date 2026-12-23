@@ -46,8 +46,8 @@ public sealed partial class AnnotationSettingsViewModel : SettingsGroupViewModel
     [ObservableProperty]
     private AnnotationPositionOption _selectedPosition = AnnotationPositionOptions[0];
 
-    public AnnotationSettingsViewModel(ISettingsStore settingsStore, EasterEggRequests easterEggs)
-        : base(settingsStore)
+    public AnnotationSettingsViewModel(ISettingsStore settingsStore, EasterEggRequests easterEggs, ILogger<AnnotationSettingsViewModel> logger)
+        : base(settingsStore, logger)
     {
         _easterEggs = easterEggs.ThrowIfNull();
         FontFamilyOptions = new ObservableCollection<string>(InstalledFontOptions);

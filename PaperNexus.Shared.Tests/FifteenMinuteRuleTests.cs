@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using PaperNexus.Core;
 using PaperNexus.ViewModels;
 using Xunit;
@@ -15,7 +16,7 @@ public class FifteenMinuteRuleTests : IDisposable
 
     private async Task<(SlideshowSettingsViewModel Group, List<SettingsStatus> Reports)> LoadAsync(IDeviceSettingRules rules)
     {
-        var group = new SlideshowSettingsViewModel(_store, rules);
+        var group = new SlideshowSettingsViewModel(_store, rules, NullLogger<SlideshowSettingsViewModel>.Instance);
         var reports = new List<SettingsStatus>();
         group.StatusReported += reports.Add;
         await group.LoadAsync();
@@ -28,10 +29,10 @@ public class FifteenMinuteRuleTests : IDisposable
         var eggs = new EasterEggRequests();
         var viewModel = TestHelpers.WithoutSynchronizationContext(() => new SettingsViewModel(
             _store,
-            new DownloadSettingsViewModel(_store),
-            new SlideshowSettingsViewModel(_store, TestSettingRules.Phone),
-            new DebugSettingsViewModel(_store, new TestAppInfo(), new LogLevelSwitch(false), new RecordingFactoryReset()),
-            new AboutViewModel(new TestAppInfo(), new NoOpShellOpener(), eggs),
+            new DownloadSettingsViewModel(_store, NullLogger<DownloadSettingsViewModel>.Instance),
+            new SlideshowSettingsViewModel(_store, TestSettingRules.Phone, NullLogger<SlideshowSettingsViewModel>.Instance),
+            new DebugSettingsViewModel(_store, new TestAppInfo(), new LogLevelSwitch(false), new RecordingFactoryReset(), NullLogger<DebugSettingsViewModel>.Instance),
+            new AboutViewModel(new TestAppInfo(), new NoOpShellOpener(), eggs, NullLogger<AboutViewModel>.Instance),
             new SecretsViewModel(_store, new TestDeviceEggs(EasterEggCatalog.All)),
             eggs));
         return viewModel;
@@ -51,7 +52,7 @@ public class FifteenMinuteRuleTests : IDisposable
     [Fact]
     public void Phone_OffersMinutesToYears_WithMinutesPickedFromAList()
     {
-        var group = new SlideshowSettingsViewModel(_store, TestSettingRules.Phone);
+        var group = new SlideshowSettingsViewModel(_store, TestSettingRules.Phone, NullLogger<SlideshowSettingsViewModel>.Instance);
 
         Assert.Equal(
             [IntervalType.Minutes, IntervalType.Hours, IntervalType.Days, IntervalType.Weeks, IntervalType.Months, IntervalType.Years],
@@ -67,7 +68,7 @@ public class FifteenMinuteRuleTests : IDisposable
     [Fact]
     public void Desktop_OffersEveryUnitWithItsRanges_AsTheWindowLists()
     {
-        var group = new SlideshowSettingsViewModel(_store, TestSettingRules.Desktop);
+        var group = new SlideshowSettingsViewModel(_store, TestSettingRules.Desktop, NullLogger<SlideshowSettingsViewModel>.Instance);
 
         Assert.Equal(SlideshowSettingsViewModel.IntervalTypeOptions, group.IntervalTypeChoices);
         Assert.Equal(IntervalType.Seconds, group.IntervalTypeChoices[0].Type);

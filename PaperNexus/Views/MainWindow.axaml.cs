@@ -56,10 +56,11 @@ public partial class MainWindow : Window
     private readonly DebugSettingsViewModel _debug;
     private readonly DesktopSettingsViewModel _desktopSettings;
     private readonly Func<EasterEggListDialog> _createSecretsDialog;
+    private readonly ILogger<MainWindow> _logger;
 
     // Created per request from the container, which hands in the settings store, a fresh
-    // view model and desktop settings group, the egg recorder and request channel, and a
-    // factory for the Secrets dialog.
+    // view model and desktop settings group, the egg recorder and request channel, a factory
+    // for the Secrets dialog, and the log.
     // There is deliberately no parameterless constructor: a window built without these would
     // have no store, and the store is the only way into settings.json.
     public MainWindow(
@@ -68,11 +69,13 @@ public partial class MainWindow : Window
         DesktopSettingsViewModel desktopSettings,
         EasterEggProgress easterEggProgress,
         EasterEggRequests easterEggs,
-        Func<EasterEggListDialog> createSecretsDialog)
+        Func<EasterEggListDialog> createSecretsDialog,
+        ILogger<MainWindow> logger)
     {
         _settingsStore = settingsStore.ThrowIfNull();
         _easterEggs = easterEggs.ThrowIfNull();
         _createSecretsDialog = createSecretsDialog.ThrowIfNull();
+        _logger = logger.ThrowIfNull();
         InitializeComponent();
         // Avalonia builds the overlay from markup, so it cannot take constructor arguments;
         // the window hands it the recorder once here, and Play stays the only place a
@@ -324,8 +327,9 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
+            _logger.LogError(ex, "Choosing the wallpapers folder failed.");
             if (DataContext is WallpaperConfigViewModel vm)
-                vm.StatusMessage = $"✗ Error browsing for folder: {ex.Message}";
+                vm.StatusMessage = "✗ " + FailureSentences.FolderNotChosen;
         }
     }
 

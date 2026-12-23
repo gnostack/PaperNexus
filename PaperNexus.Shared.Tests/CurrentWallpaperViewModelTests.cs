@@ -254,7 +254,7 @@ public class CurrentWallpaperViewModelTests : IDisposable
 
         await viewModel.NextCommand.ExecuteAsync(null);
 
-        Assert.Equal(CurrentWallpaperViewModel.SwitchFailedText, viewModel.ErrorMessage);
+        Assert.Equal(FailureSentences.WallpaperNotChanged, viewModel.ErrorMessage);
         Assert.True(viewModel.HasError);
         Assert.Equal("One", viewModel.Title);
         Assert.True(viewModel.CanSwitch);

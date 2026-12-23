@@ -63,8 +63,9 @@ public sealed partial class DebugSettingsViewModel : SettingsGroupViewModel
         ISettingsStore settingsStore,
         IAppInfo appInfo,
         LogLevelSwitch logLevels,
-        IFactoryReset factoryReset)
-        : base(settingsStore)
+        IFactoryReset factoryReset,
+        ILogger<DebugSettingsViewModel> logger)
+        : base(settingsStore, logger)
     {
         _appInfo = appInfo.ThrowIfNull();
         _logLevels = logLevels.ThrowIfNull();
@@ -80,8 +81,6 @@ public sealed partial class DebugSettingsViewModel : SettingsGroupViewModel
 
     public static string CancelledSentence(int answered) =>
         $"Debug mode cancelled. You only made it through {answered} of {DebugConfirmations.Count} confirmations.";
-
-    public static string FactoryResetFailedSentence(string reason) => $"Factory reset failed: {reason}";
 
     public static SettingsQuestion DebugQuestion(int index) =>
         new($"Confirmation {index + 1} of {DebugConfirmations.Count}", DebugConfirmations[index]);
@@ -176,7 +175,8 @@ public sealed partial class DebugSettingsViewModel : SettingsGroupViewModel
         }
         catch (Exception ex)
         {
-            Report(FactoryResetFailedSentence(ex.Message), StatusTone.Neutral, DebugLineDurationMs);
+            Logger.LogError(ex, "The factory reset failed.");
+            Report(FailureSentences.FactoryResetNotFinished, StatusTone.Neutral, DebugLineDurationMs);
         }
     }
 

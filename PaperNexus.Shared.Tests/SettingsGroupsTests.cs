@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -55,13 +56,14 @@ public class SettingsGroupsTests : IDisposable
         Assert.Equal(40, saved.WindowX);
     }
 
-    private DebugSettingsViewModel CreateDebug(LogLevelSwitch? logLevels = null, RecordingFactoryReset? reset = null, bool startedInDebugMode = false)
+    private DebugSettingsViewModel CreateDebug(LogLevelSwitch? logLevels = null, RecordingFactoryReset? reset = null, bool startedInDebugMode = false, RecordingLogger<DebugSettingsViewModel>? logger = null)
     {
         var debug = new DebugSettingsViewModel(
             _store,
             new TestAppInfo(startedInDebugMode),
             logLevels ?? new LogLevelSwitch(false),
-            reset ?? new RecordingFactoryReset());
+            reset ?? new RecordingFactoryReset(),
+            logger ?? new RecordingLogger<DebugSettingsViewModel>());
         return debug;
     }
 
@@ -71,7 +73,7 @@ public class SettingsGroupsTests : IDisposable
     public async Task DownloadGroup_WritesOnlyItsOwnSettings()
     {
         await WriteOthersAsync();
-        var group = new DownloadSettingsViewModel(_store);
+        var group = new DownloadSettingsViewModel(_store, NullLogger<DownloadSettingsViewModel>.Instance);
         await group.LoadAsync();
 
         group.SelectedResolution = DownloadSettingsViewModel.ResolutionOptions[4];
@@ -89,7 +91,7 @@ public class SettingsGroupsTests : IDisposable
     public async Task SlideshowGroup_WritesOnlyItsOwnSettings()
     {
         await WriteOthersAsync();
-        var group = new SlideshowSettingsViewModel(_store, TestSettingRules.Phone);
+        var group = new SlideshowSettingsViewModel(_store, TestSettingRules.Phone, NullLogger<SlideshowSettingsViewModel>.Instance);
         await group.LoadAsync();
 
         group.Enabled = false;
@@ -117,7 +119,7 @@ public class SettingsGroupsTests : IDisposable
     public async Task AnnotationGroup_WritesOnlyItsOwnSettings()
     {
         await WriteOthersAsync();
-        var group = new AnnotationSettingsViewModel(_store, new EasterEggRequests());
+        var group = new AnnotationSettingsViewModel(_store, new EasterEggRequests(), NullLogger<AnnotationSettingsViewModel>.Instance);
         await group.LoadAsync();
 
         group.AnnotateWallpaper = false;
@@ -157,7 +159,7 @@ public class SettingsGroupsTests : IDisposable
     [Fact]
     public async Task Change_IsSavedHalfASecondLater_AndReported()
     {
-        var group = new DownloadSettingsViewModel(_store);
+        var group = new DownloadSettingsViewModel(_store, NullLogger<DownloadSettingsViewModel>.Instance);
         await group.LoadAsync();
         var reports = new List<SettingsStatus>();
         group.StatusReported += reports.Add;
@@ -176,7 +178,7 @@ public class SettingsGroupsTests : IDisposable
     [Fact]
     public async Task Loading_SavesNothing()
     {
-        var group = new SlideshowSettingsViewModel(_store, TestSettingRules.Desktop);
+        var group = new SlideshowSettingsViewModel(_store, TestSettingRules.Desktop, NullLogger<SlideshowSettingsViewModel>.Instance);
         var reports = new List<SettingsStatus>();
         group.StatusReported += reports.Add;
         var before = File.Exists(_store.FilePath);
@@ -191,7 +193,7 @@ public class SettingsGroupsTests : IDisposable
     [Fact]
     public async Task Flush_SavesAWaitingChangeAtOnce()
     {
-        var group = new DownloadSettingsViewModel(_store);
+        var group = new DownloadSettingsViewModel(_store, NullLogger<DownloadSettingsViewModel>.Instance);
         await group.LoadAsync();
 
         group.RetentionDays = 45;
@@ -206,7 +208,7 @@ public class SettingsGroupsTests : IDisposable
     [Fact]
     public async Task FlushAsync_CompletesOnceTheWaitingChangeIsWritten()
     {
-        var group = new DownloadSettingsViewModel(_store);
+        var group = new DownloadSettingsViewModel(_store, NullLogger<DownloadSettingsViewModel>.Instance);
         await group.LoadAsync();
 
         group.RetentionDays = 46;
@@ -219,7 +221,7 @@ public class SettingsGroupsTests : IDisposable
     [Fact]
     public async Task FlushAsync_NothingWaiting_WaitsForTheSaveUnderWay()
     {
-        var group = new DownloadSettingsViewModel(_store);
+        var group = new DownloadSettingsViewModel(_store, NullLogger<DownloadSettingsViewModel>.Instance);
         await group.LoadAsync();
 
         group.RetentionDays = 47;
@@ -232,7 +234,7 @@ public class SettingsGroupsTests : IDisposable
     [Fact]
     public async Task FlushAsync_NothingEverChanged_CompletesWithoutWriting()
     {
-        var group = new DownloadSettingsViewModel(_store);
+        var group = new DownloadSettingsViewModel(_store, NullLogger<DownloadSettingsViewModel>.Instance);
         await group.LoadAsync();
         var before = File.Exists(_store.FilePath);
 
@@ -251,7 +253,7 @@ public class SettingsGroupsTests : IDisposable
             latest.Download.ResolutionWidth = 1234;
             latest.Download.ResolutionHeight = 567;
         });
-        var group = new DownloadSettingsViewModel(_store);
+        var group = new DownloadSettingsViewModel(_store, NullLogger<DownloadSettingsViewModel>.Instance);
         await group.LoadAsync();
 
         Assert.Equal("Native", group.SelectedResolution.Label);
@@ -262,7 +264,7 @@ public class SettingsGroupsTests : IDisposable
     [Fact]
     public async Task Slideshow_AnInvalidCronHoldsBackOnlyTheSchedule()
     {
-        var group = new SlideshowSettingsViewModel(_store, TestSettingRules.Desktop);
+        var group = new SlideshowSettingsViewModel(_store, TestSettingRules.Desktop, NullLogger<SlideshowSettingsViewModel>.Instance);
         await group.LoadAsync();
         var reports = new List<SettingsStatus>();
         group.StatusReported += reports.Add;
@@ -286,7 +288,7 @@ public class SettingsGroupsTests : IDisposable
     [Fact]
     public async Task Slideshow_AValidCronIsSavedAsTyped()
     {
-        var group = new SlideshowSettingsViewModel(_store, TestSettingRules.Desktop);
+        var group = new SlideshowSettingsViewModel(_store, TestSettingRules.Desktop, NullLogger<SlideshowSettingsViewModel>.Instance);
         await group.LoadAsync();
 
         group.ScheduleMode = SlideshowScheduleMode.CronExpression;
@@ -301,7 +303,7 @@ public class SettingsGroupsTests : IDisposable
     [Fact]
     public async Task Slideshow_ChangingTheUnitKeepsTheNumberInItsRange()
     {
-        var group = new SlideshowSettingsViewModel(_store, TestSettingRules.Desktop);
+        var group = new SlideshowSettingsViewModel(_store, TestSettingRules.Desktop, NullLogger<SlideshowSettingsViewModel>.Instance);
         await group.LoadAsync();
 
         group.Interval = 45;
@@ -317,7 +319,7 @@ public class SettingsGroupsTests : IDisposable
     {
         // An order this version does not know (a newer one's) reads as the model's default.
         File.WriteAllText(_store.FilePath, "{ \"Slideshow\": { \"Order\": 99 } }");
-        var group = new SlideshowSettingsViewModel(_store, TestSettingRules.Desktop);
+        var group = new SlideshowSettingsViewModel(_store, TestSettingRules.Desktop, NullLogger<SlideshowSettingsViewModel>.Instance);
         await group.LoadAsync();
 
         Assert.Equal(SlideshowOrder.NewestFirst, group.SelectedOrder.Order);
@@ -326,8 +328,8 @@ public class SettingsGroupsTests : IDisposable
     [Fact]
     public void Slideshow_ThePhoneOffersFiveFillStylesAndTheDesktopSix()
     {
-        var phone = new SlideshowSettingsViewModel(_store, TestSettingRules.Phone);
-        var desktop = new SlideshowSettingsViewModel(_store, TestSettingRules.Desktop);
+        var phone = new SlideshowSettingsViewModel(_store, TestSettingRules.Phone, NullLogger<SlideshowSettingsViewModel>.Instance);
+        var desktop = new SlideshowSettingsViewModel(_store, TestSettingRules.Desktop, NullLogger<SlideshowSettingsViewModel>.Instance);
 
         Assert.Equal(["Fill", "Fit", "Stretch", "Tile", "Center"], phone.FillStyleOptions.Select(o => o.Label));
         Assert.Equal(["Fill", "Fit", "Stretch", "Tile", "Center", "Span"], desktop.FillStyleOptions.Select(o => o.Label));
@@ -337,7 +339,7 @@ public class SettingsGroupsTests : IDisposable
     public async Task Slideshow_AStoredSpanShowsAsFillOnThePhoneAndStaysUntilAStyleIsPicked()
     {
         await _store.UpdateAsync(latest => latest.Slideshow.FillStyle = WallpaperFillStyle.Span);
-        var group = new SlideshowSettingsViewModel(_store, TestSettingRules.Phone);
+        var group = new SlideshowSettingsViewModel(_store, TestSettingRules.Phone, NullLogger<SlideshowSettingsViewModel>.Instance);
         await group.LoadAsync();
 
         Assert.Equal(WallpaperFillStyle.Fill, group.SelectedFillStyle.Style);
@@ -357,7 +359,7 @@ public class SettingsGroupsTests : IDisposable
     public async Task Slideshow_PickingFillOverAStoredSpanSavesFill()
     {
         await _store.UpdateAsync(latest => latest.Slideshow.FillStyle = WallpaperFillStyle.Span);
-        var group = new SlideshowSettingsViewModel(_store, TestSettingRules.Phone);
+        var group = new SlideshowSettingsViewModel(_store, TestSettingRules.Phone, NullLogger<SlideshowSettingsViewModel>.Instance);
         await group.LoadAsync();
 
         group.SelectedFillStyle = group.FillStyleOptions[1];
@@ -394,7 +396,7 @@ public class SettingsGroupsTests : IDisposable
         var eggs = new EasterEggRequests();
         var requested = new List<EasterEggShow>();
         eggs.Requested += requested.Add;
-        var group = new AnnotationSettingsViewModel(_store, eggs);
+        var group = new AnnotationSettingsViewModel(_store, eggs, NullLogger<AnnotationSettingsViewModel>.Instance);
         await group.LoadAsync();
 
         group.Color = "#C0FFEE";
@@ -410,7 +412,7 @@ public class SettingsGroupsTests : IDisposable
         var eggs = new EasterEggRequests();
         var requested = new List<EasterEggShow>();
         eggs.Requested += requested.Add;
-        var group = new AnnotationSettingsViewModel(_store, eggs);
+        var group = new AnnotationSettingsViewModel(_store, eggs, NullLogger<AnnotationSettingsViewModel>.Instance);
 
         await group.LoadAsync();
         Assert.Equal("#C0FFEE", group.Color);
@@ -426,7 +428,7 @@ public class SettingsGroupsTests : IDisposable
     public async Task Annotation_AStoredFontMissingFromTheListIsStillShownAndKept()
     {
         await _store.UpdateAsync(latest => latest.Annotation.FontFamily = "A Font This Machine Does Not Have");
-        var group = new AnnotationSettingsViewModel(_store, new EasterEggRequests());
+        var group = new AnnotationSettingsViewModel(_store, new EasterEggRequests(), NullLogger<AnnotationSettingsViewModel>.Instance);
         await group.LoadAsync();
 
         Assert.Equal("A Font This Machine Does Not Have", group.FontFamily);
@@ -565,7 +567,8 @@ public class SettingsGroupsTests : IDisposable
     public async Task FactoryReset_AFailureIsReported()
     {
         var reset = new RecordingFactoryReset { Failure = new IOException("disk gone") };
-        var group = CreateDebug(reset: reset);
+        var logger = new RecordingLogger<DebugSettingsViewModel>();
+        var group = CreateDebug(reset: reset, logger: logger);
         var reports = new List<SettingsStatus>();
         group.StatusReported += reports.Add;
 
@@ -574,8 +577,39 @@ public class SettingsGroupsTests : IDisposable
         await group.AnswerAsync(true);
 
         var report = Assert.Single(reports);
-        Assert.Equal("Factory reset failed: disk gone", report.Text);
+        Assert.Equal("Could not finish the factory reset. Close PaperNexus and open it again.", report.Text);
+        Assert.Contains("disk gone", Assert.Single(logger.Entries));
         Assert.Equal(5000, report.DurationMs);
+    }
+
+    // --- A save that fails ---
+
+    [Fact]
+    public async Task Save_AFailureShowsItsSentenceUntilTheNextLineAndLogsTheDetail()
+    {
+        var logger = new RecordingLogger<DownloadSettingsViewModel>();
+        var group = new DownloadSettingsViewModel(new ReadOnlyStore(), logger);
+        var reports = new List<SettingsStatus>();
+        group.StatusReported += reports.Add;
+
+        await group.SaveNowAsync();
+
+        var report = Assert.Single(reports);
+        Assert.Equal("Could not save your settings. Check your free space and try again.", report.Text);
+        Assert.Equal(StatusTone.Error, report.Tone);
+        Assert.True(report.Holds);
+        Assert.Contains("UnauthorizedAccess_IODenied_Path", Assert.Single(logger.Entries));
+    }
+
+    // A store whose folder cannot be written, with the message the phone's Release build gives.
+    private sealed class ReadOnlyStore : ISettingsStore
+    {
+        public event Action<WallpaperNexusSettings>? Saved { add { } remove { } }
+
+        public Task<WallpaperNexusSettings> LoadAsync() => Task.FromResult(new WallpaperNexusSettings());
+
+        public Task<WallpaperNexusSettings> UpdateAsync(Action<WallpaperNexusSettings> change) =>
+            throw new UnauthorizedAccessException("UnauthorizedAccess_IODenied_Path, /data/user/0/files/.settings.tmp");
     }
 
     // --- The log level ---
@@ -680,7 +714,7 @@ public class SettingsGroupsTests : IDisposable
         var requested = new List<EasterEggShow>();
         eggs.Requested += requested.Add;
         var clock = new ManualClock();
-        var about = new AboutViewModel(new TestAppInfo(), new NoOpShellOpener(), eggs, clock);
+        var about = new AboutViewModel(new TestAppInfo(), new NoOpShellOpener(), eggs, NullLogger<AboutViewModel>.Instance, clock);
 
         for (var i = 0; i < 4; i++)
         {
@@ -701,7 +735,7 @@ public class SettingsGroupsTests : IDisposable
         var requested = new List<EasterEggShow>();
         eggs.Requested += requested.Add;
         var clock = new ManualClock();
-        var about = new AboutViewModel(new TestAppInfo(), new NoOpShellOpener(), eggs, clock);
+        var about = new AboutViewModel(new TestAppInfo(), new NoOpShellOpener(), eggs, NullLogger<AboutViewModel>.Instance, clock);
 
         for (var i = 0; i < 4; i++)
             about.TapVersion();
@@ -718,13 +752,31 @@ public class SettingsGroupsTests : IDisposable
     public void About_ReportBugOpensANewIssueWithTheVersion()
     {
         var opener = new RecordingShellOpener();
-        var about = new AboutViewModel(new TestAppInfo(), opener, new EasterEggRequests());
+        var about = new AboutViewModel(new TestAppInfo(), opener, new EasterEggRequests(), NullLogger<AboutViewModel>.Instance);
 
         about.ReportBugCommand.Execute(null);
 
         var url = Assert.Single(opener.Opened);
         Assert.StartsWith(GitHubRepository.Current.WebUrl + "/issues/new?assignees=claude&labels=bug&title=Bug+Report&body=", url);
         Assert.Contains(Uri.EscapeDataString("**App Version:** v0"), url);
+    }
+
+    [Fact]
+    public void About_ABrowserThatDoesNotOpenIsReported_AndTheLogKeepsNoQuery()
+    {
+        var opener = new RecordingShellOpener { Fails = true };
+        var logger = new RecordingLogger<AboutViewModel>();
+        var about = new AboutViewModel(new TestAppInfo(), opener, new EasterEggRequests(), logger);
+        var reports = new List<SettingsStatus>();
+        about.StatusReported += reports.Add;
+
+        about.ReportBugCommand.Execute(null);
+        about.OpenHomepageCommand.Execute(null);
+
+        Assert.All(reports, r => Assert.Equal("Could not open the browser. Check that one is installed.", r.Text));
+        Assert.Equal(2, reports.Count);
+        Assert.All(logger.Entries, entry => Assert.Contains("No application opens '" + GitHubRepository.Current.WebUrl, entry));
+        Assert.All(logger.Entries, entry => Assert.DoesNotContain("assignees", entry));
     }
 
     // --- Secrets ---
@@ -817,7 +869,7 @@ public class SettingsGroupsTests : IDisposable
         private double? _windowX;
 
         public WindowXGroup(ISettingsStore store)
-            : base(store)
+            : base(store, NullLogger.Instance)
         {
         }
 
@@ -854,7 +906,14 @@ public class SettingsGroupsTests : IDisposable
     {
         public List<string> Opened { get; } = [];
 
-        public void Open(string target) => Opened.Add(target);
+        public bool Fails { get; set; }
+
+        public void Open(string target)
+        {
+            if (Fails)
+                throw new InvalidOperationException($"No application opens '{target}'.");
+            Opened.Add(target);
+        }
 
         public void OpenFolder(string folderPath) => Opened.Add(folderPath);
     }

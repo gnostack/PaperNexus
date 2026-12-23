@@ -70,6 +70,9 @@ public partial class WallpaperConfigViewModel : ObservableObject
     // through a group's update.
     private readonly ISettingsStore _settingsStore;
 
+    // Where a failure's detail goes; the status bar shows only its sentence (FailureSentences).
+    private readonly ILogger<WallpaperConfigViewModel> _logger;
+
     private CancellationTokenSource _statusCts = new();
 
     // Guards the _statusCts swap. Status messages are raised from the UI thread and from
@@ -96,6 +99,7 @@ public partial class WallpaperConfigViewModel : ObservableObject
         AnnotationSettingsViewModel annotation,
         DebugSettingsViewModel debug,
         AboutViewModel about,
+        ILogger<WallpaperConfigViewModel> logger,
         ISwitchWallpaper? switchWallpaper = null,
         IDownloadWallpapers? downloadWallpapers = null,
         ICheckForUpdates? checkForUpdates = null)
@@ -112,6 +116,7 @@ public partial class WallpaperConfigViewModel : ObservableObject
         Annotation = annotation.ThrowIfNull();
         Debug = debug.ThrowIfNull();
         About = about.ThrowIfNull();
+        _logger = logger.ThrowIfNull();
         _windowContext = SynchronizationContext.Current;
         _switchWallpaper = switchWallpaper;
         _downloadWallpapers = downloadWallpapers;
@@ -284,8 +289,8 @@ public partial class WallpaperConfigViewModel : ObservableObject
     public SourceFormViewModel CreateSourceForm(SourceItem? editing)
     {
         var form = editing is null
-            ? new SourceFormViewModel(_wallpaperSources)
-            : new SourceFormViewModel(_wallpaperSources, editing.Key, editing.Fields);
+            ? new SourceFormViewModel(_wallpaperSources, _logger)
+            : new SourceFormViewModel(_wallpaperSources, _logger, editing.Key, editing.Fields);
         return form;
     }
 
@@ -316,7 +321,8 @@ public partial class WallpaperConfigViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            StatusMessage = $"✗ Error saving settings: {ex.Message}";
+            _logger.LogError(ex, "Deleting the source {Name} failed.", item.Name);
+            StatusMessage = Failed(FailureSentences.SourceNotDeleted);
         }
     }
 
@@ -331,10 +337,14 @@ public partial class WallpaperConfigViewModel : ObservableObject
         }
         catch (Exception ex)
         {
+            _logger.LogError(ex, "Turning the source {Name} on or off failed.", item.Name);
             item.Apply(item.Fields);
-            StatusMessage = $"✗ Error saving settings: {ex.Message}";
+            StatusMessage = Failed(FailureSentences.SourceNotSwitched(isEnabled));
         }
     }
+
+    // A failure's sentence with the cross that makes the status bar red.
+    private static string Failed(string sentence) => "✗ " + sentence;
 
     // Derives the status bar text colour from the message prefix:
     // ✓ = green (success), ✗ = red (error), anything else = white (neutral/info).
@@ -397,7 +407,8 @@ public partial class WallpaperConfigViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            await ShowTransientStatusAsync("✗ " + DownloadSentence.ErrorText(ex));
+            _logger.LogError(ex, "Download now failed.");
+            await ShowTransientStatusAsync(Failed(FailureSentences.DownloadNotFinished));
         }
     }
 
@@ -434,7 +445,8 @@ public partial class WallpaperConfigViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            await ShowTransientStatusAsync($"✗ Error switching wallpaper: {ex.Message}");
+            _logger.LogError(ex, "Changing to the next wallpaper failed.");
+            await ShowTransientStatusAsync(Failed(FailureSentences.WallpaperChange(ex)));
         }
     }
 
@@ -470,7 +482,8 @@ public partial class WallpaperConfigViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            await ShowTransientStatusAsync($"✗ Error switching wallpaper: {ex.Message}");
+            _logger.LogError(ex, "Changing to a random wallpaper failed.");
+            await ShowTransientStatusAsync(Failed(FailureSentences.WallpaperChange(ex)));
         }
     }
 
@@ -514,7 +527,8 @@ public partial class WallpaperConfigViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            await ShowTransientStatusAsync($"✗ Error deleting wallpaper: {ex.Message}");
+            _logger.LogError(ex, "Deleting the wallpaper {Path} failed.", path);
+            await ShowTransientStatusAsync(Failed(FailureSentences.WallpaperDelete(ex)));
         }
     }
 
@@ -527,9 +541,9 @@ public partial class WallpaperConfigViewModel : ObservableObject
         if (string.IsNullOrEmpty(path))
             return;
 
+        var makeFavorite = !IsCurrentWallpaperFavorited;
         try
         {
-            var makeFavorite = !IsCurrentWallpaperFavorited;
             var favoriteCount = await _library.SetFavoriteAsync(path, makeFavorite);
             if (!makeFavorite)
             {
@@ -551,7 +565,8 @@ public partial class WallpaperConfigViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            await ShowTransientStatusAsync($"✗ Error updating favorites: {ex.Message}");
+            _logger.LogError(ex, "Updating favorites for {Path} failed.", path);
+            await ShowTransientStatusAsync(Failed(FailureSentences.FavoriteNotSaved(makeFavorite)));
         }
     }
 
@@ -603,7 +618,8 @@ public partial class WallpaperConfigViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            await ShowTransientStatusAsync($"✗ Error removing favorite: {ex.Message}");
+            _logger.LogError(ex, "Removing the favorite {Path} failed.", path);
+            await ShowTransientStatusAsync(Failed(FailureSentences.FavoriteNotSaved(adding: false)));
         }
     }
 
@@ -684,7 +700,8 @@ public partial class WallpaperConfigViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            await ShowTransientStatusAsync($"✗ Update check failed: {ex.Message}");
+            _logger.LogError(ex, "The update failed.");
+            await ShowTransientStatusAsync(Failed(FailureSentences.AppNotUpdated));
         }
     }
 
@@ -705,7 +722,8 @@ public partial class WallpaperConfigViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            await ShowTransientStatusAsync($"✗ Update check failed: {ex.Message}");
+            _logger.LogError(ex, "The forced update failed.");
+            await ShowTransientStatusAsync(Failed(FailureSentences.AppNotUpdated));
         }
     }
 
@@ -721,7 +739,8 @@ public partial class WallpaperConfigViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            _ = ShowTransientStatusAsync($"✗ Could not open wallpaper: {ex.Message}");
+            _logger.LogError(ex, "Opening the wallpaper {Path} failed.", path);
+            _ = ShowTransientStatusAsync(Failed(FailureSentences.WallpaperNotOpened));
         }
     }
 
@@ -854,7 +873,8 @@ public partial class WallpaperConfigViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            await ShowTransientStatusAsync($"✗ Error loading gallery: {ex.Message}");
+            _logger.LogError(ex, "Listing the pictures failed.");
+            await ShowTransientStatusAsync(Failed(FailureSentences.GalleryNotListedCheckFolder));
         }
     }
 
@@ -873,8 +893,10 @@ public partial class WallpaperConfigViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            // A refused or unreadable wallpaper leaves the current one in place
-            await ShowTransientStatusAsync($"✗ Error switching wallpaper: {ex.Message}");
+            // A refused or unreadable wallpaper leaves the current one in place; one that only
+            // could not be saved is on the desktop, and the sentence says so
+            _logger.LogError(ex, "Setting {Path} as the wallpaper failed.", item.FilePath);
+            await ShowTransientStatusAsync(Failed(FailureSentences.WallpaperChange(ex)));
             return;
         }
         if (result is null)
@@ -894,9 +916,9 @@ public partial class WallpaperConfigViewModel : ObservableObject
     // if the toggled item happens to be the active wallpaper.
     private async Task GalleryToggleFavorite(GalleryItem item)
     {
+        var makeFavorite = !item.IsFavorite;
         try
         {
-            var makeFavorite = !item.IsFavorite;
             var favoriteCount = await _library.SetFavoriteAsync(item.FilePath, makeFavorite);
             item.IsFavorite = makeFavorite;
             var isCurrent = CurrentWallpaperPath.Equals(item.FilePath, StringComparison.OrdinalIgnoreCase);
@@ -917,21 +939,23 @@ public partial class WallpaperConfigViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            await ShowTransientStatusAsync($"✗ Error updating favorites: {ex.Message}");
+            _logger.LogError(ex, "Updating favorites for {Path} failed.", item.FilePath);
+            await ShowTransientStatusAsync(Failed(FailureSentences.FavoriteNotSaved(makeFavorite)));
         }
     }
 
     private async Task GalleryToggleBan(GalleryItem item)
     {
+        var ban = !item.IsBanned;
         try
         {
-            var ban = !item.IsBanned;
             await _library.SetBannedAsync(item.FilePath, ban);
             item.IsBanned = ban;
         }
         catch (Exception ex)
         {
-            await ShowTransientStatusAsync($"✗ Error updating ban list: {ex.Message}");
+            _logger.LogError(ex, "Updating the ban list for {Path} failed.", item.FilePath);
+            await ShowTransientStatusAsync(Failed(FailureSentences.BanNotSaved(ban)));
         }
     }
 
@@ -974,7 +998,8 @@ public partial class WallpaperConfigViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            await ShowTransientStatusAsync($"✗ Error deleting wallpaper: {ex.Message}");
+            _logger.LogError(ex, "Deleting {Path} failed.", item.FilePath);
+            await ShowTransientStatusAsync(Failed(FailureSentences.WallpaperDelete(ex)));
         }
     }
 }

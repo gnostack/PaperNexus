@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using PaperNexus.Core;
 using PaperNexus.ViewModels;
 using Xunit;
@@ -35,7 +36,7 @@ public class DesktopSettingsViewModelTests : IDisposable
             latest.DebugMode = true;
             latest.FavoriteWallpapers.Add("/kept/favorite.png");
         });
-        var group = new DesktopSettingsViewModel(_store, new IgnoringShellOpener());
+        var group = new DesktopSettingsViewModel(_store, new IgnoringShellOpener(), NullLogger<DesktopSettingsViewModel>.Instance);
         await group.LoadAsync();
 
         group.Folder = "/new/folder";
@@ -60,7 +61,7 @@ public class DesktopSettingsViewModelTests : IDisposable
     public async Task RunOnStartup_UpdatesTheSignInRegistrationAtOnce()
     {
         var registration = new RecordingStartupRegistration();
-        var group = new DesktopSettingsViewModel(_store, new IgnoringShellOpener(), registration);
+        var group = new DesktopSettingsViewModel(_store, new IgnoringShellOpener(), NullLogger<DesktopSettingsViewModel>.Instance, registration);
         await group.LoadAsync();
 
         group.RunOnStartup = false;
@@ -69,27 +70,45 @@ public class DesktopSettingsViewModelTests : IDisposable
         Assert.Equal([false, true], registration.Updates);
     }
 
-    [Fact]
-    public async Task RunOnStartup_AFailedRegistrationIsReported()
+    [Theory]
+    [InlineData(false, "Could not stop PaperNexus from starting when you sign in. Try again.")]
+    [InlineData(true, "Could not set PaperNexus to start when you sign in. Try again.")]
+    public async Task RunOnStartup_AFailedRegistrationIsReported(bool turningOn, string expected)
     {
+        await _store.UpdateAsync(latest => latest.RunOnStartup = !turningOn);
         var registration = new RecordingStartupRegistration { Failure = new IOException("read-only") };
-        var group = new DesktopSettingsViewModel(_store, new IgnoringShellOpener(), registration);
+        var group = new DesktopSettingsViewModel(_store, new IgnoringShellOpener(), NullLogger<DesktopSettingsViewModel>.Instance, registration);
         await group.LoadAsync();
         var reports = new List<SettingsStatus>();
         group.StatusReported += reports.Add;
 
-        group.RunOnStartup = false;
+        group.RunOnStartup = turningOn;
 
         var report = Assert.Single(reports);
-        Assert.Equal("Failed to update startup registration: read-only", report.Text);
+        Assert.Equal(expected, report.Text);
         Assert.Equal(StatusTone.Error, report.Tone);
+    }
+
+    [Fact]
+    public void OpenFolder_AFailureIsReported()
+    {
+        var group = new DesktopSettingsViewModel(_store, new FailingShellOpener(), NullLogger<DesktopSettingsViewModel>.Instance)
+        {
+            Folder = "/gone",
+        };
+        var reports = new List<SettingsStatus>();
+        group.StatusReported += reports.Add;
+
+        group.OpenFolderCommand.Execute(null);
+
+        Assert.Equal("Could not open the folder. Check that it still exists.", Assert.Single(reports).Text);
     }
 
     [Fact]
     public async Task RunOnStartup_TheInstalledCopyCanChangeIt()
     {
         var registration = new RecordingStartupRegistration();
-        var group = new DesktopSettingsViewModel(_store, new IgnoringShellOpener(), registration);
+        var group = new DesktopSettingsViewModel(_store, new IgnoringShellOpener(), NullLogger<DesktopSettingsViewModel>.Instance, registration);
         await group.LoadAsync();
 
         Assert.True(group.CanChangeRunOnStartup);
@@ -104,7 +123,7 @@ public class DesktopSettingsViewModelTests : IDisposable
             CanUpdate = false,
             ExecutableFolder = "/home/someone/build/net10.0",
         };
-        var group = new DesktopSettingsViewModel(_store, new IgnoringShellOpener(), registration);
+        var group = new DesktopSettingsViewModel(_store, new IgnoringShellOpener(), NullLogger<DesktopSettingsViewModel>.Instance, registration);
         await group.LoadAsync();
 
         Assert.False(group.CanChangeRunOnStartup);
@@ -119,7 +138,7 @@ public class DesktopSettingsViewModelTests : IDisposable
         // The installed copy saved false; a build-folder copy shares the same settings.json.
         await _store.UpdateAsync(latest => latest.RunOnStartup = false);
         var registration = new RecordingStartupRegistration { CanUpdate = false };
-        var group = new DesktopSettingsViewModel(_store, new IgnoringShellOpener(), registration);
+        var group = new DesktopSettingsViewModel(_store, new IgnoringShellOpener(), NullLogger<DesktopSettingsViewModel>.Instance, registration);
         await group.LoadAsync();
 
         // Loading the saved false does not apply it, and neither does a change to the box.
@@ -141,7 +160,7 @@ public class DesktopSettingsViewModelTests : IDisposable
         // As it always has: loading a saved false updates the sign-in registration.
         await _store.UpdateAsync(latest => latest.RunOnStartup = false);
         var registration = new RecordingStartupRegistration();
-        var group = new DesktopSettingsViewModel(_store, new IgnoringShellOpener(), registration);
+        var group = new DesktopSettingsViewModel(_store, new IgnoringShellOpener(), NullLogger<DesktopSettingsViewModel>.Instance, registration);
 
         await group.LoadAsync();
 
@@ -169,6 +188,13 @@ public class DesktopSettingsViewModelTests : IDisposable
         public void Open(string target) { }
 
         public void OpenFolder(string folderPath) { }
+    }
+
+    private sealed class FailingShellOpener : IShellOpener
+    {
+        public void Open(string target) => throw new IOException("no opener");
+
+        public void OpenFolder(string folderPath) => throw new IOException("no opener");
     }
 
     private sealed class RecordingStartupRegistration : IStartupRegistration

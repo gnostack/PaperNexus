@@ -13,29 +13,29 @@ public sealed partial class AboutViewModel
     private readonly IAppInfo _appInfo;
     private readonly IShellOpener _shellOpener;
     private readonly EasterEggRequests _easterEggs;
+    private readonly ILogger<AboutViewModel> _logger;
     private readonly TimeProvider _clock;
 
     private int _versionTaps;
     private DateTimeOffset _lastVersionTap = DateTimeOffset.MinValue;
 
-    public AboutViewModel(IAppInfo appInfo, IShellOpener shellOpener, EasterEggRequests easterEggs)
-        : this(appInfo, shellOpener, easterEggs, TimeProvider.System)
+    public AboutViewModel(IAppInfo appInfo, IShellOpener shellOpener, EasterEggRequests easterEggs, ILogger<AboutViewModel> logger)
+        : this(appInfo, shellOpener, easterEggs, logger, TimeProvider.System)
     {
     }
 
     // Tests pass a clock they move themselves.
-    internal AboutViewModel(IAppInfo appInfo, IShellOpener shellOpener, EasterEggRequests easterEggs, TimeProvider clock)
+    internal AboutViewModel(IAppInfo appInfo, IShellOpener shellOpener, EasterEggRequests easterEggs, ILogger<AboutViewModel> logger, TimeProvider clock)
     {
         _appInfo = appInfo.ThrowIfNull();
         _shellOpener = shellOpener.ThrowIfNull();
         _easterEggs = easterEggs.ThrowIfNull();
+        _logger = logger.ThrowIfNull();
         _clock = clock.ThrowIfNull();
     }
 
     // A link that could not be opened, for the screen's status line.
     public event Action<SettingsStatus>? StatusReported;
-
-    public static string BrowserFailedText(string reason) => $"Could not open the browser: {reason}";
 
     // The version label, e.g. "v12".
     public string Version => _appInfo.Version;
@@ -92,7 +92,11 @@ public sealed partial class AboutViewModel
         }
         catch (Exception ex)
         {
-            var status = new SettingsStatus(BrowserFailedText(ex.Message), StatusTone.Error);
+            // The exception can name the whole address; the log keeps it without its query
+            var query = new Uri(url).Query;
+            var error = query.Length == 0 ? ex.ToString() : ex.ToString().Replace(query, string.Empty);
+            _logger.LogError("Opening the browser failed: {Error}", error);
+            var status = new SettingsStatus(FailureSentences.BrowserNotOpened, StatusTone.Error);
             StatusReported?.Invoke(status);
         }
     }

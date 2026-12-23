@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using System.Net;
 using PaperNexus.Core;
 using PaperNexus.ViewModels;
@@ -29,7 +30,7 @@ public class SourceFormViewModelTests : IDisposable
     [Fact]
     public async Task AddForm_StartsWithTheDesktopsDefaults()
     {
-        var form = new SourceFormViewModel(await CreateSourcesAsync());
+        var form = new SourceFormViewModel(await CreateSourcesAsync(), NullLogger.Instance);
 
         Assert.Equal("Add Wallpaper Source", form.Title);
         Assert.True(form.IsEnabled);
@@ -47,7 +48,7 @@ public class SourceFormViewModelTests : IDisposable
     public async Task EditForm_IsFilledWithTheSource()
     {
         var fields = new SourceFields("Lakes", "https://feeds.test/l", "$.a", "$.b", "0 1 * * *", false);
-        var form = new SourceFormViewModel(await CreateSourcesAsync(), new SourceKey("Lakes", 0), fields);
+        var form = new SourceFormViewModel(await CreateSourcesAsync(), NullLogger.Instance, new SourceKey("Lakes", 0), fields);
 
         Assert.Equal("Edit Wallpaper Source", form.Title);
         Assert.False(form.IsEnabled);
@@ -70,7 +71,7 @@ public class SourceFormViewModelTests : IDisposable
         string name, string url, string imageUrlJPath, string titleJPath, string cron, string expected)
     {
         var sources = await CreateSourcesAsync(null, new WallpaperSource { Name = "Bing", Url = "https://bing.test/f" });
-        var form = new SourceFormViewModel(sources)
+        var form = new SourceFormViewModel(sources, NullLogger.Instance)
         {
             Name = name,
             Url = url,
@@ -92,7 +93,7 @@ public class SourceFormViewModelTests : IDisposable
     [Fact]
     public async Task Save_Valid_SavesAndFinishes()
     {
-        var form = new SourceFormViewModel(await CreateSourcesAsync());
+        var form = new SourceFormViewModel(await CreateSourcesAsync(), NullLogger.Instance);
         FillValid(form);
         bool? finished = null;
         form.Finished += saved => finished = saved;
@@ -109,7 +110,7 @@ public class SourceFormViewModelTests : IDisposable
     {
         var sources = await CreateSourcesAsync(null, new WallpaperSource { Name = "Lakes", Url = "https://old.test/f" });
         var editing = (await sources.ListAsync()).Single();
-        var form = new SourceFormViewModel(sources, editing.Key, editing.Fields) { Url = "https://new.test/f" };
+        var form = new SourceFormViewModel(sources, NullLogger.Instance, editing.Key, editing.Fields) { Url = "https://new.test/f" };
         bool? finished = null;
         form.Finished += saved => finished = saved;
 
@@ -122,21 +123,23 @@ public class SourceFormViewModelTests : IDisposable
     [Fact]
     public async Task Save_WriteFails_ShowsTheErrorAndKeepsTheForm()
     {
-        var form = new SourceFormViewModel(new FailingSources(new IOException("The disk is full.")));
+        var logger = new RecordingLogger<SourceFormViewModel>();
+        var form = new SourceFormViewModel(new FailingSources(new IOException("The disk is full.")), logger);
         FillValid(form);
         bool? finished = null;
         form.Finished += saved => finished = saved;
 
         await form.SaveCommand.ExecuteAsync(null);
 
-        Assert.Equal("Error saving settings: The disk is full.", form.ErrorText);
+        Assert.Equal("Could not save the source. Check your free space and try again.", form.ErrorText);
+        Assert.Contains("The disk is full.", Assert.Single(logger.Entries));
         Assert.Null(finished);
     }
 
     [Fact]
     public async Task Cancel_FinishesWithoutSaving()
     {
-        var form = new SourceFormViewModel(await CreateSourcesAsync());
+        var form = new SourceFormViewModel(await CreateSourcesAsync(), NullLogger.Instance);
         FillValid(form);
         bool? finished = null;
         form.Finished += saved => finished = saved;
@@ -150,7 +153,7 @@ public class SourceFormViewModelTests : IDisposable
     [Fact]
     public async Task Test_Success_ShowsTheCountAndEachPicture()
     {
-        var form = new SourceFormViewModel(await CreateSourcesAsync());
+        var form = new SourceFormViewModel(await CreateSourcesAsync(), NullLogger.Instance);
         form.Url = "https://feeds.test/lakes.json";
 
         await form.TestCommand.ExecuteAsync(null);
@@ -169,7 +172,7 @@ public class SourceFormViewModelTests : IDisposable
     [InlineData("https://feeds.test/f", "$[*].imageUrl", " ", "Title JPath is required.")]
     public async Task Test_Refused_ShowsTheSentence(string url, string imageUrlJPath, string titleJPath, string expected)
     {
-        var form = new SourceFormViewModel(await CreateSourcesAsync())
+        var form = new SourceFormViewModel(await CreateSourcesAsync(), NullLogger.Instance)
         {
             Url = url,
             ImageUrlJPath = imageUrlJPath,
@@ -185,20 +188,79 @@ public class SourceFormViewModelTests : IDisposable
     [Fact]
     public async Task Test_FeedFails_ShowsWhy_AndReplacesAnEarlierResult()
     {
-        var form = new SourceFormViewModel(await CreateSourcesAsync(new FeedHandler("not json")));
+        var form = new SourceFormViewModel(await CreateSourcesAsync(new FeedHandler("not json")), NullLogger.Instance);
         form.Url = "https://feeds.test/f";
 
         await form.TestCommand.ExecuteAsync(null);
 
-        Assert.StartsWith("Test failed: Source '': response is not valid JSON.", form.ErrorText);
+        Assert.Equal("The URL did not return a JSON feed. Check the URL.", form.ErrorText);
         Assert.False(form.HasTestResult);
+    }
+
+    [Theory]
+    [InlineData("$[*.imageUrl", "$[*].title", "Image URL JPath is not valid. Check it and test again.")]
+    [InlineData("$[*].imageUrl", " $[*.title", "Title JPath is not valid. Check it and test again.")]
+    [InlineData("$[*.imageUrl", "$[*.title", "Image URL JPath is not valid. Check it and test again.")]
+    // Finds the whole picture entry, which is not text
+    [InlineData("$[*]", "$[*].title", "Could not read the feed. Check the URL and both JPaths.")]
+    public async Task Test_JPathFails_SaysWhich(string imageUrlJPath, string titleJPath, string expected)
+    {
+        var form = new SourceFormViewModel(await CreateSourcesAsync(), NullLogger.Instance)
+        {
+            Url = "https://feeds.test/f",
+            ImageUrlJPath = imageUrlJPath,
+            TitleJPath = titleJPath,
+        };
+
+        await form.TestCommand.ExecuteAsync(null);
+
+        Assert.Equal(expected, form.ErrorText);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.NotFound)]
+    [InlineData(HttpStatusCode.InternalServerError)]
+    public async Task Test_WebsiteAnswersWithAnError_SaysSo(HttpStatusCode status)
+    {
+        var logger = new RecordingLogger<SourceFormViewModel>();
+        var form = new SourceFormViewModel(await CreateSourcesAsync(new FeedHandler("<html>", status)), logger);
+        form.Url = "https://feeds.test/f";
+
+        await form.TestCommand.ExecuteAsync(null);
+
+        Assert.Equal("The website answered with an error. Check the URL or try again later.", form.ErrorText);
+        Assert.Contains($"HTTP {(int)status}", Assert.Single(logger.Entries));
+    }
+
+    public static TheoryData<Exception> UnreachableErrors => new()
+    {
+        new HttpRequestException("net_http_client_execution_error"),
+        new IOException("net_io_readfailure"),
+        new WebException("Unable to resolve host"),
+        // The feed reader's time ran out: it arrives as a cancellation nobody asked for
+        new TaskCanceledException("net_http_request_timedout, 30", new TimeoutException()),
+    };
+
+    [Theory]
+    [MemberData(nameof(UnreachableErrors))]
+    public async Task Test_WebsiteNotReached_SaysSo_AndTheButtonComesBack(Exception error)
+    {
+        var logger = new RecordingLogger<SourceFormViewModel>();
+        var form = new SourceFormViewModel(new FailingSources(error), logger);
+        form.Url = "https://feeds.test/f";
+
+        await form.TestCommand.ExecuteAsync(null);
+
+        Assert.Equal("Could not reach the website. Check the URL and your connection.", form.ErrorText);
+        Assert.Equal("Test", form.TestButtonText);
+        Assert.Contains(error.Message, Assert.Single(logger.Entries));
     }
 
     [Fact]
     public async Task Test_ShowsTestingWhileItRuns_AndASecondTestReplacesTheFirst()
     {
         var handler = new FeedHandler(FeedHandler.TwoPictures) { Gate = new TaskCompletionSource() };
-        var form = new SourceFormViewModel(await CreateSourcesAsync(handler));
+        var form = new SourceFormViewModel(await CreateSourcesAsync(handler), NullLogger.Instance);
         form.Url = "https://feeds.test/f";
 
         var first = form.TestCommand.ExecuteAsync(null);
@@ -220,7 +282,7 @@ public class SourceFormViewModelTests : IDisposable
     public async Task Cancel_StopsARunningTest()
     {
         var handler = new FeedHandler(FeedHandler.TwoPictures) { Gate = new TaskCompletionSource() };
-        var form = new SourceFormViewModel(await CreateSourcesAsync(handler));
+        var form = new SourceFormViewModel(await CreateSourcesAsync(handler), NullLogger.Instance);
         form.Url = "https://feeds.test/f";
 
         var test = form.TestCommand.ExecuteAsync(null);

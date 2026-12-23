@@ -30,8 +30,8 @@ public sealed partial class DownloadSettingsViewModel : SettingsGroupViewModel
     [ObservableProperty]
     private int _retentionDays = DefaultRetentionDays;
 
-    public DownloadSettingsViewModel(ISettingsStore settingsStore)
-        : base(settingsStore)
+    public DownloadSettingsViewModel(ISettingsStore settingsStore, ILogger<DownloadSettingsViewModel> logger)
+        : base(settingsStore, logger)
     {
     }
 

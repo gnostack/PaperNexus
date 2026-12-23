@@ -35,7 +35,7 @@ public sealed class GalleryViewModel : PictureListViewModel
     }
 
     // Listing reads the download folder, which can fail (the folder cannot be read).
-    protected override string? LoadFailedText(Exception ex) => $"Error loading gallery: {ex.Message}";
+    protected override string? LoadFailedText => FailureSentences.GalleryNotListedReopen;
 
     protected override GalleryItem CreateItem(LibraryPicture picture)
     {
@@ -96,7 +96,7 @@ public sealed class GalleryViewModel : PictureListViewModel
         catch (Exception ex)
         {
             Logger.LogError(ex, "Updating favorites for {Path} failed.", item.FilePath);
-            ShowStatus($"Error updating favorites: {ex.Message}", StatusTone.Error);
+            ShowStatus(FailureSentences.FavoriteNotSaved(makeFavorite), StatusTone.Error);
         }
     }
 
@@ -112,7 +112,7 @@ public sealed class GalleryViewModel : PictureListViewModel
         catch (Exception ex)
         {
             Logger.LogError(ex, "Updating the ban list for {Path} failed.", item.FilePath);
-            ShowStatus($"Error updating ban list: {ex.Message}", StatusTone.Error);
+            ShowStatus(FailureSentences.BanNotSaved(ban), StatusTone.Error);
         }
     }
 
@@ -132,7 +132,7 @@ public sealed class GalleryViewModel : PictureListViewModel
         catch (Exception ex)
         {
             Logger.LogError(ex, "Deleting {Path} failed.", item.FilePath);
-            ShowStatus($"Error deleting wallpaper: {ex.Message}", StatusTone.Error);
+            ShowStatus(FailureSentences.WallpaperDelete(ex), StatusTone.Error);
         }
     }
 }

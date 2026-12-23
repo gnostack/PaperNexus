@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using PaperNexus.Core;
 using PaperNexus.ViewModels;
 using Xunit;
@@ -17,7 +18,7 @@ public class ExactTimingTests : IDisposable
 
     private async Task<(SlideshowSettingsViewModel Group, List<SettingsStatus> Reports)> LoadAsync(IDeviceSettingRules rules)
     {
-        var group = new SlideshowSettingsViewModel(_store, rules, _permission);
+        var group = new SlideshowSettingsViewModel(_store, rules, NullLogger<SlideshowSettingsViewModel>.Instance, _permission);
         var reports = new List<SettingsStatus>();
         group.StatusReported += reports.Add;
         await group.LoadAsync();
@@ -29,8 +30,8 @@ public class ExactTimingTests : IDisposable
     [Fact]
     public void OnlyThePhoneOffersIt()
     {
-        Assert.True(new SlideshowSettingsViewModel(_store, TestSettingRules.Phone).OffersExactTiming);
-        Assert.False(new SlideshowSettingsViewModel(_store, TestSettingRules.Desktop).OffersExactTiming);
+        Assert.True(new SlideshowSettingsViewModel(_store, TestSettingRules.Phone, NullLogger<SlideshowSettingsViewModel>.Instance).OffersExactTiming);
+        Assert.False(new SlideshowSettingsViewModel(_store, TestSettingRules.Desktop, NullLogger<SlideshowSettingsViewModel>.Instance).OffersExactTiming);
     }
 
     [Fact]

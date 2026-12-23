@@ -125,7 +125,8 @@ Decisions that are easy to undo by accident:
 - Each activity gets a new view; the view model lives as long as the process (see "Keeping
   the screen"), so the first-open work runs once (`EnsureLoadedAsync`).
 - The heart says "Added to favorites." or "Removed from favorites." in a line under the
-  buttons for three seconds (green; a failure is red, "Error updating favorites: …").
+  buttons for three seconds (green; a failure is red, "Could not add the wallpaper to
+  your favorites. …").
 - The delete button (the desktop's trash icon, after Random) asks "Delete this wallpaper file
   from disk?" in the in-page dialog, with "Cancel" and "Delete"; Android's back answers Cancel
   and the app stays open. On Delete the picture leaves
@@ -303,7 +304,8 @@ dialog).
   on/off switch, and edit and delete buttons (48 dp) on the row. With no sources: "No sources
   yet. Tap Add to create one."
 - **Every tap shows a line** under the list for three seconds, the Gallery's strip:
-  "Settings saved." (green) after a save, a switch or a delete; "Error saving settings: …" (red);
+  "Settings saved." (green) after a save, a switch or a delete; what could not be done (red, see
+  "Failure messages");
   "Downloading wallpapers..." (white) while Download now runs, then "Download complete.", "Download
   failed for N of M sources.", "Download failed: check your connection." or "No enabled sources to
   download from." Download now is dimmed while it runs. Delete asks nothing, as on the desktop.
@@ -321,7 +323,10 @@ dialog).
   JPath, Title JPath and Download Schedule (Cron) with the desktop dialog's labels, placeholders
   and hints, then Cancel, Test and Save at the bottom with the red refusal or the green test result
   just above them. A refusal keeps the form open with what was typed. Test shows the desktop's
-  text: how many pictures the feed lists, then each picture's title and address.
+  text: how many pictures the feed lists, then each picture's title and address. A test that fails
+  says why (`SourceTestProblem`): the website was not reached, answered with an error, did not
+  return JSON, or one of the JPaths is not valid. A website that has not answered in 30 seconds
+  was not reached; a test the person cancels shows nothing.
 - **Back** with the form open closes the form without saving, as Cancel does; the first back
   closes the keyboard if it is open. Back on the tabs leaves the app, as before.
 - **Names are unique**, compared ignoring case after trimming ("A source named … already exists.").
@@ -518,6 +523,32 @@ login, minimize to tray, automatic updates, the folder) or the title fields.
   "PaperNexus on GitHub". The two links open the browser through `IShellOpener`; a failure shows
   "Could not open the browser: …" in red on the line (the desktop's status bar shows it too).
   Report a bug opens GitHub's new-issue page, which asks a signed-out person to sign in first.
+
+## Failure messages
+
+What a failed tap says comes from `FailureSentences`, never from the exception (issue #276; the
+rule is in `docs/ui-style-guide.md`, "Failure sentences").
+
+The phone's Release build has no exception messages to show. The Android build tools set
+`UseSystemResourceKeys` to true when a build is trimmed (`PublishTrimmed`, true in Release only;
+`Microsoft.Android.Sdk.DefaultProperties.targets`), and .NET then gives a message's name in place of
+its words. Measured on the Android 16 emulator with the settings folder made read-only, two Release
+builds of one commit that differ only in that property:
+
+| `UseSystemResourceKeys` | The exception's message |
+| --- | --- |
+| true (the default) | `UnauthorizedAccess_IODenied_Path, /data/user/0/…/.settings-….tmp` |
+| false | `Access to the path '/data/user/0/…/.settings-….tmp' is denied.` |
+
+It is left on: turning it off adds 0.5 MB to the package and the words are still not for the person.
+So the phone's log names messages the same way.
+
+Without a connection, Android's HTTP handler throws a `WebException` rather than an
+`HttpRequestException` (measured; a name that does not resolve while connected gave an
+`HttpRequestException`). `SourceTestProblems` treats both as a website that was not reached.
+
+To see the sentences: `adb root`, `adb shell chmod 500 /data/data/<application ID>/files`, then tap
+a heart, a switch or Next; `chmod 771` puts it back.
 
 ## Easter eggs
 
@@ -1235,7 +1266,7 @@ the picture library (`WallpaperLibraryTests`), the searchable lists and the sear
 (`SearchableListTests`, `SearchBoxTests`), the Gallery and Favorites tabs
 (`PictureListViewModelTests`), their cards' thumbnails (`GalleryItemThumbnailTests`, and
 `CardThumbnailsTests` with a list in a headless window), the source rules (`WallpaperSourcesTests`), the add or edit form
-(`SourceFormViewModelTests`), the Sources tab (`SourcesViewModelTests`), Download now's
+(`SourceFormViewModelTests`), what failed wallpaper actions say (`WallpaperFailureTests`), the Sources tab (`SourcesViewModelTests`), Download now's
 sentences (`DownloadOutcomeTests`), the Settings tab (`SettingsViewModelTests`, with the
 shared groups' own tests), the number boxes (`NonEmptyNumericUpDownTests`), the heart and ban buttons (`OnOffButtonTests`), the backdrop tap and the egg overlay's click, in a headless window (`BackdropTapTests`), the Konami strokes (`KonamiGesturesTests`), and the long-press menu's
 change and its pop-up sentences (`BackgroundWorkTests`, `SwitchWallpaperDeviceTests`).

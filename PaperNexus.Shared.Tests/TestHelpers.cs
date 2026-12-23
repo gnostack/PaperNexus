@@ -136,21 +136,26 @@ internal static class TestHelpers
     }
 
     // A settings view model wired to the given store and to do-nothing host services, so no
-    // test opens a browser or file manager. The background services stay unregistered, as
-    // they were when the view model looked them up from a running app that tests never had.
+    // test opens a browser or file manager. The background services stay unregistered unless a
+    // test gives one.
     // Its picture library uses a real switcher with a no-op wallpaper applier, so deleting the
     // current wallpaper sets the next one without touching the machine's wallpaper.
     internal static WallpaperConfigViewModel CreateViewModel(
         ISettingsStore store,
         IWallpaperSources? sources = null,
         IDownloadWallpapers? downloader = null,
-        EasterEggRequests? easterEggs = null)
+        EasterEggRequests? easterEggs = null,
+        IWallpaperLibrary? pictures = null,
+        ISwitchWallpaper? switcher = null,
+        ICheckForUpdates? updates = null,
+        IShellOpener? opener = null,
+        RecordingLogger<WallpaperConfigViewModel>? logger = null)
     {
-        var library = CreateLibrary(store);
+        var library = pictures ?? CreateLibrary(store, switcher);
         var wallpaperSources = sources ?? CreateWallpaperSources(store);
         var eggs = easterEggs ?? new EasterEggRequests();
         var appInfo = new TestAppInfo();
-        var shellOpener = new NoOpShellOpener();
+        var shellOpener = opener ?? new NoOpShellOpener();
         var viewModel = WithoutSynchronizationContext(
             () => new WallpaperConfigViewModel(
                 store,
@@ -160,12 +165,15 @@ internal static class TestHelpers
                 library,
                 wallpaperSources,
                 eggs,
-                new DownloadSettingsViewModel(store),
-                new SlideshowSettingsViewModel(store, TestSettingRules.Desktop),
-                new AnnotationSettingsViewModel(store, eggs),
-                new DebugSettingsViewModel(store, appInfo, new LogLevelSwitch(false), new RecordingFactoryReset()),
-                new AboutViewModel(appInfo, shellOpener, eggs),
-                downloadWallpapers: downloader));
+                new DownloadSettingsViewModel(store, NullLogger<DownloadSettingsViewModel>.Instance),
+                new SlideshowSettingsViewModel(store, TestSettingRules.Desktop, NullLogger<SlideshowSettingsViewModel>.Instance),
+                new AnnotationSettingsViewModel(store, eggs, NullLogger<AnnotationSettingsViewModel>.Instance),
+                new DebugSettingsViewModel(store, appInfo, new LogLevelSwitch(false), new RecordingFactoryReset(), NullLogger<DebugSettingsViewModel>.Instance),
+                new AboutViewModel(appInfo, shellOpener, eggs, NullLogger<AboutViewModel>.Instance),
+                logger ?? new RecordingLogger<WallpaperConfigViewModel>(),
+                switchWallpaper: switcher,
+                downloadWallpapers: downloader,
+                checkForUpdates: updates));
         return viewModel;
     }
 
