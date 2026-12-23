@@ -56,12 +56,14 @@ public sealed partial class StatusLine : ObservableObject, IDisposable
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsShown))]
     [NotifyPropertyChangedFor(nameof(CanClose))]
+    [NotifyPropertyChangedFor(nameof(MarkedMessage))]
     private string? _message;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsSuccess))]
     [NotifyPropertyChangedFor(nameof(IsError))]
     [NotifyPropertyChangedFor(nameof(CanClose))]
+    [NotifyPropertyChangedFor(nameof(MarkedMessage))]
     private StatusTone _tone;
 
     // failuresStay is false only for the phone's Current tab, whose lines issue #278 left as they
@@ -73,6 +75,24 @@ public sealed partial class StatusLine : ObservableObject, IDisposable
     public event Action? ShownAgain;
 
     public bool IsShown => Message is not null;
+
+    // The line as the desktop shows it: a tick before what worked, a cross before a failure,
+    // nothing before a neutral line. Empty when there is no line.
+    public string MarkedMessage
+    {
+        get
+        {
+            if (Message is null)
+                return string.Empty;
+            var mark = Tone switch
+            {
+                StatusTone.Success => "\u2713 ",
+                StatusTone.Error => "\u2717 ",
+                _ => string.Empty,
+            };
+            return mark + Message;
+        }
+    }
 
     public bool IsSuccess => Tone == StatusTone.Success;
 

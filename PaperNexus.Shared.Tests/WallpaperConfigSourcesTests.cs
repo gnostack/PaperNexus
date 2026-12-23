@@ -63,7 +63,7 @@ public class WallpaperConfigSourcesTests : IDisposable
         var (vm, _) = await CreateAsync();
 
         vm.Sources[1].IsEnabled = true;
-        await WaitUntil(() => vm.StatusMessage == "✓ Settings saved.");
+        await WaitUntil(() => vm.Status.MarkedMessage == "✓ Settings saved.");
 
         Assert.True((await _store.LoadAsync()).Sources[1].IsEnabled);
         vm.Cleanup();
@@ -78,7 +78,7 @@ public class WallpaperConfigSourcesTests : IDisposable
 
         Assert.Equal(["Two"], vm.Sources.Select(s => s.Name));
         Assert.Equal(["Two"], (await _store.LoadAsync()).Sources.Select(s => s.Name));
-        Assert.Equal("✓ Settings saved.", vm.StatusMessage);
+        Assert.Equal("✓ Settings saved.", vm.Status.MarkedMessage);
         vm.Cleanup();
     }
 
@@ -111,7 +111,7 @@ public class WallpaperConfigSourcesTests : IDisposable
 
         Assert.Equal(["One", "Two", "Lakes"], vm.Sources.Select(s => s.Name));
         Assert.Same(vm.Sources[2], vm.SelectedSource);
-        Assert.Equal("✓ Settings saved.", vm.StatusMessage);
+        Assert.Equal("✓ Settings saved.", vm.Status.MarkedMessage);
         vm.Cleanup();
     }
 
@@ -156,7 +156,7 @@ public class WallpaperConfigSourcesTests : IDisposable
         await vm.LoadAsync();
 
         vm.Sources[1].IsEnabled = false;
-        await WaitUntil(() => vm.StatusMessage == "✓ Settings saved.");
+        await WaitUntil(() => vm.Status.MarkedMessage == "✓ Settings saved.");
         var form = vm.CreateSourceForm(vm.Sources[2]);
         form.Url = "https://edited.test/feed";
         await form.SaveCommand.ExecuteAsync(null);
@@ -193,7 +193,7 @@ public class WallpaperConfigSourcesTests : IDisposable
         await TestHelpers.SearchAsync(vm.SourcesSearch, "second");
 
         Assert.Single(vm.Sources).IsEnabled = false;
-        await WaitUntil(() => vm.StatusMessage == "✓ Settings saved.");
+        await WaitUntil(() => vm.Status.MarkedMessage == "✓ Settings saved.");
         var form = vm.CreateSourceForm(vm.Sources[0]);
         form.Url = "https://second.test/edited";
         await form.SaveCommand.ExecuteAsync(null);
@@ -270,9 +270,9 @@ public class WallpaperConfigSourcesTests : IDisposable
         var (vm, _) = await CreateAsync(downloader);
 
         var download = vm.DownloadNowCommand.ExecuteAsync(null);
-        await WaitUntil(() => vm.StatusMessage == expected);
+        await WaitUntil(() => vm.Status.MarkedMessage == expected);
 
-        Assert.Equal(expected, vm.StatusMessage);
+        Assert.Equal(expected, vm.Status.MarkedMessage);
         vm.Cleanup();
         await Task.WhenAny(download, Task.Delay(100));
     }

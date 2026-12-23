@@ -841,9 +841,9 @@ public class SettingsGroupsTests : IDisposable
         vm.Cleanup();
         var saved = await TestHelpers.WaitForSavedAsync(_store, s => s.WindowX == 99);
         Assert.Equal(99, saved.WindowX);
-        for (var i = 0; i < 40 && vm.StatusMessage != "✓ Settings saved."; i++)
+        for (var i = 0; i < 40 && vm.Status.MarkedMessage != "✓ Settings saved."; i++)
             await Task.Delay(25);
-        Assert.Equal("✓ Settings saved.", vm.StatusMessage);
+        Assert.Equal("✓ Settings saved.", vm.Status.MarkedMessage);
     }
 
 
@@ -855,10 +855,10 @@ public class SettingsGroupsTests : IDisposable
 
         vm.Download.RetentionDays = 30;
         await TestHelpers.WaitForSavedAsync(_store, s => s.Download.RetentionDays == 30);
-        for (var i = 0; i < 40 && vm.StatusMessage != "✓ Settings saved."; i++)
+        for (var i = 0; i < 40 && vm.Status.MarkedMessage != "✓ Settings saved."; i++)
             await Task.Delay(25);
 
-        Assert.Equal("✓ Settings saved.", vm.StatusMessage);
+        Assert.Equal("✓ Settings saved.", vm.Status.MarkedMessage);
         vm.Cleanup();
     }
 

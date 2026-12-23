@@ -1,7 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Linq;
 using Avalonia;
-using Avalonia.Media;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -16,6 +15,8 @@ namespace PaperNexus.ViewModels;
 // sources, the gallery and favorites, and the status bar every group reports to.
 public partial class WallpaperConfigViewModel : ObservableObject
 {
+    public const string GalleryFolderNotFoundText = "Wallpapers folder not configured or not found.";
+
     private readonly ISwitchWallpaper? _switchWallpaper;
     private readonly ICheckForUpdates? _checkForUpdates;
     private readonly IDownloadWallpapers? _downloadWallpapers;
@@ -37,12 +38,6 @@ public partial class WallpaperConfigViewModel : ObservableObject
 
     // The Gallery's cards the window shows, newest first.
     public ReadOnlyObservableCollection<GalleryItem> GalleryItems => GallerySearch.Shown;
-
-    [ObservableProperty]
-    private string _statusMessage;
-
-    [ObservableProperty]
-    private IBrush _statusForeground;
 
     [ObservableProperty]
     private string _currentWallpaperPath;
@@ -73,11 +68,9 @@ public partial class WallpaperConfigViewModel : ObservableObject
     // Where a failure's detail goes; the status bar shows only its sentence (FailureSentences).
     private readonly ILogger<WallpaperConfigViewModel> _logger;
 
-    private CancellationTokenSource _statusCts = new();
-
-    // Guards the _statusCts swap. Status messages are raised from the UI thread and from
-    // background save/download continuations, so two calls can interleave mid-swap.
-    private readonly object _statusLock = new();
+    // The status bar's line: what each action came to. An action never waits for its line to go,
+    // so its button works again as soon as the action is over, also while a failure stays.
+    public StatusLine Status { get; } = new();
 
     // Created per window from the container, which supplies the settings store, the host's
     // app facts, a fresh set of settings groups, and whichever background services the host
@@ -121,8 +114,6 @@ public partial class WallpaperConfigViewModel : ObservableObject
         _switchWallpaper = switchWallpaper;
         _downloadWallpapers = downloadWallpapers;
         _checkForUpdates = checkForUpdates;
-        _statusMessage = string.Empty;
-        _statusForeground = Brushes.White;
         _currentWallpaperPath = string.Empty;
         _currentWallpaperName = string.Empty;
 
@@ -160,26 +151,8 @@ public partial class WallpaperConfigViewModel : ObservableObject
         group.StatusReported += OnGroupStatusReported;
     }
 
-    // A group's line on the status bar, marked as the window has always marked them: a tick
-    // for success, a cross for an error, nothing for a neutral line.
-    private void OnGroupStatusReported(SettingsStatus status)
-    {
-        if (status.Text is null)
-            return;
-        var mark = status.Tone switch
-        {
-            StatusTone.Success => "✓ ",
-            StatusTone.Error => "✗ ",
-            _ => string.Empty,
-        };
-        var message = mark + status.Text;
-        if (status.Tone == StatusTone.Error)
-        {
-            StatusMessage = message;
-            return;
-        }
-        _ = ShowTransientStatusAsync(message, status.DurationMs);
-    }
+    // A group's line on the status bar.
+    private void OnGroupStatusReported(SettingsStatus status) => Status.Show(status);
 
     // A heart, ban or delete saved by any screen (this window's own commands included, whose
     // effect is already shown, so applying it again changes nothing). Raised on a background
@@ -298,16 +271,16 @@ public partial class WallpaperConfigViewModel : ObservableObject
 
     // The dialog saved its source: the rows are brought up to date, the saved source is
     // selected, and the status bar confirms it. Adding ends the search, so the list shows the new
-    // source with the rest; an edited source stays only while it matches (issue #251). The
-    // confirmations are not awaited, so a row is not held busy while its sentence shows.
+    // source with the rest; an edited source stays only while it matches (issue #251).
     public async Task SourceSavedAsync(SourceFormViewModel form)
     {
+        var started = ActionStart.Now();
         if (!form.IsEditing)
             SourcesSearch.ClearSearch();
         await ReloadSourcesAsync();
         var savedKey = form.SavedKey;
         SelectedSource = savedKey is null ? null : Sources.FirstOrDefault(s => s.Key.IsSameSource(savedKey));
-        _ = ShowTransientStatusAsync("✓ Settings saved.");
+        Status.Show("Settings saved.", StatusTone.Success, started);
     }
 
     // The row's delete button deletes at once, without asking. The rows are listed again rather
@@ -315,46 +288,36 @@ public partial class WallpaperConfigViewModel : ObservableObject
     // the second, and a listing that finished first may already have given this row to it.
     private async Task DeleteSourceAsync(SourceItem item)
     {
+        var started = ActionStart.Now();
         try
         {
             await _wallpaperSources.DeleteAsync(item.Key);
             await ReloadSourcesAsync();
-            _ = ShowTransientStatusAsync("✓ Settings saved.");
+            Status.Show("Settings saved.", StatusTone.Success, started);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Deleting the source {Name} failed.", item.Name);
-            StatusMessage = Failed(FailureSentences.SourceNotDeleted);
+            Status.ShowFailure(FailureSentences.SourceNotDeleted);
         }
     }
 
     // The row's checkbox saves at once; a failed save puts it back.
     private async Task SetSourceEnabledAsync(SourceItem item, bool isEnabled)
     {
+        var started = ActionStart.Now();
         try
         {
             await _wallpaperSources.SetEnabledAsync(item.Key, isEnabled);
             item.Apply(item.Fields with { IsEnabled = isEnabled });
-            _ = ShowTransientStatusAsync("✓ Settings saved.");
+            Status.Show("Settings saved.", StatusTone.Success, started);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Turning the source {Name} on or off failed.", item.Name);
             item.Apply(item.Fields);
-            StatusMessage = Failed(FailureSentences.SourceNotSwitched(isEnabled));
+            Status.ShowFailure(FailureSentences.SourceNotSwitched(isEnabled));
         }
-    }
-
-    // A failure's sentence with the cross that makes the status bar red.
-    private static string Failed(string sentence) => "✗ " + sentence;
-
-    // Derives the status bar text colour from the message prefix:
-    // ✓ = green (success), ✗ = red (error), anything else = white (neutral/info).
-    partial void OnStatusMessageChanged(string value)
-    {
-        StatusForeground = value.StartsWith("✓") ? new SolidColorBrush(Color.Parse("#4ADE80"))
-            : value.StartsWith("✗") ? new SolidColorBrush(Color.Parse("#F87171"))
-            : Brushes.White;
     }
 
     // Fills every group and the window's own state from the saved settings, read once. The
@@ -388,104 +351,101 @@ public partial class WallpaperConfigViewModel : ObservableObject
     [RelayCommand]
     private async Task DownloadNow()
     {
+        var started = ActionStart.Now();
         if (_downloadWallpapers is null)
         {
-            await ShowTransientStatusAsync("✗ Download service not available.");
+            Status.ShowFailure("Download service not available.");
             return;
         }
 
         try
         {
-            StatusMessage = DownloadSentence.RunningText;
+            Status.Show(DownloadSentence.RunningText, StatusTone.Neutral, started, hold: true);
             var outcome = await Task.Run(_downloadWallpapers.DownloadAllAsync);
             var (text, tone) = DownloadSentence.For(outcome);
-            var mark = tone switch
-            {
-                StatusTone.Success => "✓ ",
-                StatusTone.Error => "✗ ",
-                _ => string.Empty,
-            };
-            await ShowTransientStatusAsync(mark + text);
+            Status.Show(text, tone, started);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Download now failed.");
-            await ShowTransientStatusAsync(Failed(FailureSentences.DownloadNotFinished));
+            Status.ShowFailure(FailureSentences.DownloadNotFinished);
         }
     }
 
     [RelayCommand]
     private async Task NextWallpaper()
     {
+        var started = ActionStart.Now();
         try
         {
             if (_switchWallpaper is null)
             {
-                StatusMessage = "✗ Wallpaper switcher not available.";
+                Status.ShowFailure("Wallpaper switcher not available.");
                 return;
             }
 
-            StatusMessage = "Switching wallpaper...";
+            Status.Show("Switching wallpaper...", StatusTone.Neutral, started, hold: true);
             var next = await Task.Run(_switchWallpaper.SwitchToNextAsync);
             // If the folder is empty, trigger a download and retry before giving up
             if (next is null && _downloadWallpapers is not null)
             {
-                StatusMessage = "No wallpapers found. Downloading...";
+                Status.Show("No wallpapers found. Downloading...", StatusTone.Neutral, started, hold: true);
                 await Task.Run(_downloadWallpapers.DownloadAllAsync);
                 next = await Task.Run(_switchWallpaper.SwitchToNextAsync);
             }
             if (next is null)
             {
-                await ShowTransientStatusAsync("✗ No wallpapers found. Check your wallpapers folder setting.");
+                Status.ShowFailure("No wallpapers found. Check your wallpapers folder setting.");
                 return;
             }
             CurrentWallpaperPath = next;
             CurrentWallpaperName = GetDisplayName(next);
             RefreshPreviewImage();
             RefreshFavoriteState();
-            await ShowTransientStatusAsync($"✓ Switched to: {CurrentWallpaperName}");
+            Status.Show($"Switched to: {CurrentWallpaperName}", StatusTone.Success, started);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Changing to the next wallpaper failed.");
-            await ShowTransientStatusAsync(Failed(FailureSentences.WallpaperChange(ex)));
+            Status.ShowFailure(FailureSentences.WallpaperChange(ex));
         }
     }
 
     [RelayCommand]
     private async Task RandomWallpaper()
     {
+        var started = ActionStart.Now();
         try
         {
             if (_switchWallpaper is null)
             {
-                StatusMessage = "✗ Wallpaper switcher not available.";
+                Status.ShowFailure("Wallpaper switcher not available.");
                 return;
             }
 
-            StatusMessage = "Picking random wallpaper...";
+            Status.Show("Picking random wallpaper...", StatusTone.Neutral, started, hold: true);
             var next = await Task.Run(_switchWallpaper.SwitchToRandomAsync);
             if (next is null && _downloadWallpapers is not null)
             {
-                StatusMessage = "No wallpapers found. Downloading...";
+                Status.Show("No wallpapers found. Downloading...", StatusTone.Neutral, started, hold: true);
                 await Task.Run(_downloadWallpapers.DownloadAllAsync);
                 next = await Task.Run(_switchWallpaper.SwitchToRandomAsync);
             }
             if (next is null)
             {
-                await ShowTransientStatusAsync("✗ No wallpapers found. Check your wallpapers folder setting.");
+                Status.ShowFailure("No wallpapers found. Check your wallpapers folder setting.");
                 return;
             }
             CurrentWallpaperPath = next;
             CurrentWallpaperName = GetDisplayName(next);
             RefreshPreviewImage();
             RefreshFavoriteState();
-            await ShowTransientStatusAsync($"✓ Switched to: {CurrentWallpaperName}");
+            Status.Show($"Switched to: {CurrentWallpaperName}", StatusTone.Success, started);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Changing to a random wallpaper failed.");
-            await ShowTransientStatusAsync(Failed(FailureSentences.WallpaperChange(ex)));
+            Status.ShowFailure(FailureSentences.WallpaperChange(ex));
         }
     }
 
@@ -495,6 +455,7 @@ public partial class WallpaperConfigViewModel : ObservableObject
     [RelayCommand]
     private async Task DeleteCurrentWallpaper()
     {
+        var started = ActionStart.Now();
         var path = CurrentWallpaperPath;
         if (string.IsNullOrEmpty(path))
             return;
@@ -510,14 +471,14 @@ public partial class WallpaperConfigViewModel : ObservableObject
 
             if (!outcome.WasCurrent)
             {
-                await ShowTransientStatusAsync("✓ Wallpaper deleted.");
+                Status.Show("Wallpaper deleted.", StatusTone.Success, started);
                 return;
             }
 
             var next = outcome.SwitchedTo;
             if (next is null)
             {
-                await ShowTransientStatusAsync("✓ Wallpaper deleted. No more wallpapers in folder.");
+                Status.Show("Wallpaper deleted. No more wallpapers in folder.", StatusTone.Success, started);
                 return;
             }
 
@@ -525,12 +486,12 @@ public partial class WallpaperConfigViewModel : ObservableObject
             CurrentWallpaperName = GetDisplayName(next);
             RefreshPreviewImage();
             RefreshFavoriteState();
-            await ShowTransientStatusAsync($"✓ Deleted and switched to: {CurrentWallpaperName}");
+            Status.Show($"Deleted and switched to: {CurrentWallpaperName}", StatusTone.Success, started);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Deleting the wallpaper {Path} failed.", path);
-            await ShowTransientStatusAsync(Failed(FailureSentences.WallpaperDelete(ex)));
+            Status.ShowFailure(FailureSentences.WallpaperDelete(ex));
         }
     }
 
@@ -539,6 +500,7 @@ public partial class WallpaperConfigViewModel : ObservableObject
     [RelayCommand]
     private async Task ToggleFavorite()
     {
+        var started = ActionStart.Now();
         var path = CurrentWallpaperPath;
         if (string.IsNullOrEmpty(path))
             return;
@@ -551,7 +513,7 @@ public partial class WallpaperConfigViewModel : ObservableObject
             {
                 IsCurrentWallpaperFavorited = false;
                 RemoveFavoriteItem(path);
-                await ShowTransientStatusAsync("✓ Removed from favorites.");
+                Status.Show("Removed from favorites.", StatusTone.Success, started);
             }
             else
             {
@@ -560,15 +522,18 @@ public partial class WallpaperConfigViewModel : ObservableObject
                 // Round numbers of favorites play an overlay instead of the usual confirmation.
                 var milestone = EasterEggShows.Favorite(favoriteCount);
                 if (milestone is not null)
+                {
                     _easterEggs.Request(milestone);
+                    Status.ActionWorked(started);
+                }
                 else
-                    await ShowTransientStatusAsync("✓ Added to favorites.");
+                    Status.Show("Added to favorites.", StatusTone.Success, started);
             }
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Updating favorites for {Path} failed.", path);
-            await ShowTransientStatusAsync(Failed(FailureSentences.FavoriteNotSaved(makeFavorite)));
+            Status.ShowFailure(FailureSentences.FavoriteNotSaved(makeFavorite));
         }
     }
 
@@ -609,6 +574,7 @@ public partial class WallpaperConfigViewModel : ObservableObject
     // favorites, then the card, and clears the heart when it was the active wallpaper.
     private async Task RemoveFavoriteItemAsync(GalleryItem item)
     {
+        var started = ActionStart.Now();
         var path = item.FilePath;
         try
         {
@@ -616,12 +582,12 @@ public partial class WallpaperConfigViewModel : ObservableObject
             RemoveFavoriteItem(path);
             if (CurrentWallpaperPath.Equals(path, StringComparison.OrdinalIgnoreCase))
                 IsCurrentWallpaperFavorited = false;
-            await ShowTransientStatusAsync("✓ Removed from favorites.");
+            Status.Show("Removed from favorites.", StatusTone.Success, started);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Removing the favorite {Path} failed.", path);
-            await ShowTransientStatusAsync(Failed(FailureSentences.FavoriteNotSaved(adding: false)));
+            Status.ShowFailure(FailureSentences.FavoriteNotSaved(adding: false));
         }
     }
 
@@ -688,61 +654,69 @@ public partial class WallpaperConfigViewModel : ObservableObject
     [RelayCommand]
     private async Task CheckForUpdates()
     {
+        if (CheckForUpdatesForceCommand.IsRunning)
+            return;
+        var started = ActionStart.Now();
         if (_checkForUpdates is null)
         {
-            await ShowTransientStatusAsync("✗ Update service not available.");
+            Status.ShowFailure("Update service not available.");
             return;
         }
 
-        var progress = new Progress<string>(msg => StatusMessage = msg);
+        var progress = new Progress<string>(msg => Status.Show(msg, StatusTone.Neutral, started, hold: true));
         try
         {
             await Task.Run(() => _checkForUpdates.CheckAsync(forceUpdate: false, progress: progress));
-            await ShowTransientStatusAsync($"✓ Already up to date ({_appInfo.Version}).");
+            Status.Show($"Already up to date ({_appInfo.Version}).", StatusTone.Success, started);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "The update failed.");
-            await ShowTransientStatusAsync(Failed(FailureSentences.AppNotUpdated));
+            Status.ShowFailure(FailureSentences.AppNotUpdated);
         }
     }
 
     [RelayCommand]
     private async Task CheckForUpdatesForce()
     {
+        if (CheckForUpdatesCommand.IsRunning)
+            return;
+        var started = ActionStart.Now();
         if (_checkForUpdates is null)
         {
-            await ShowTransientStatusAsync("✗ Update service not available.");
+            Status.ShowFailure("Update service not available.");
             return;
         }
 
-        var progress = new Progress<string>(msg => StatusMessage = msg);
+        var progress = new Progress<string>(msg => Status.Show(msg, StatusTone.Neutral, started, hold: true));
         try
         {
             await Task.Run(() => _checkForUpdates.CheckAsync(forceUpdate: true, progress: progress));
-            await ShowTransientStatusAsync($"✓ Already on latest version ({_appInfo.Version}).");
+            Status.Show($"Already on latest version ({_appInfo.Version}).", StatusTone.Success, started);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "The forced update failed.");
-            await ShowTransientStatusAsync(Failed(FailureSentences.AppNotUpdated));
+            Status.ShowFailure(FailureSentences.AppNotUpdated);
         }
     }
 
     [RelayCommand]
     private void OpenCurrentWallpaper()
     {
+        var started = ActionStart.Now();
         var path = CurrentWallpaperPath;
         if (string.IsNullOrEmpty(path) || !File.Exists(path))
             return;
         try
         {
             _shellOpener.Open(path);
+            Status.ActionWorked(started);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Opening the wallpaper {Path} failed.", path);
-            _ = ShowTransientStatusAsync(Failed(FailureSentences.WallpaperNotOpened));
+            Status.ShowFailure(FailureSentences.WallpaperNotOpened);
         }
     }
 
@@ -766,16 +740,8 @@ public partial class WallpaperConfigViewModel : ObservableObject
         _library.Changed -= OnLibraryChanged;
         _wallpaperSources.Changed -= OnWallpaperSourcesChanged;
 
-        // Cancel any pending status-clear or gallery-load operations, then hand out a fresh
-        // source so a group's save still in flight can still raise a status message. The old
-        // source is cancelled but not disposed here: a call may still be awaiting its token,
-        // and disposing it underneath that call is what previously threw
-        // ObjectDisposedException. Its owner disposes it once superseded.
-        lock (_statusLock)
-        {
-            _statusCts.Cancel();
-            _statusCts = new CancellationTokenSource();
-        }
+        // A group's save still in flight can report to the line after this; that is harmless
+        Status.Dispose();
 
         // A change still waiting for its save is saved now, so changes made just before the
         // window closes are not silently discarded.
@@ -801,53 +767,21 @@ public partial class WallpaperConfigViewModel : ObservableObject
         SourcesSearch.Dispose();
     }
 
-    // Displays a status message for durationMs milliseconds, then clears it.
-    // Cancels any previously running transient message so overlapping calls don't race.
-    public async Task ShowTransientStatusAsync(string message, int durationMs = 3000)
-    {
-        // Cancel the previous delay so the old message doesn't clear the new one prematurely.
-        // Swapping under a lock, and cancelling rather than disposing, fixes a race that
-        // threw ObjectDisposedException out of Task.Delay below: the previous code disposed
-        // the superseded source immediately, while the call that owned it was still awaiting
-        // its token. Superseding a message must only cancel it - the owner disposes it.
-        CancellationTokenSource cts;
-        lock (_statusLock)
-        {
-            _statusCts.Cancel();
-            cts = new CancellationTokenSource();
-            _statusCts = cts;
-        }
-
-        StatusMessage = message;
-        try
-        {
-            await Task.Delay(durationMs, cts.Token);
-            StatusMessage = string.Empty;
-        }
-        catch (OperationCanceledException) { }
-        finally
-        {
-            // Dispose only once superseded. While this source is still the current one, a
-            // later call will Cancel() it, which would throw on a disposed instance.
-            var superseded = false;
-            lock (_statusLock)
-                superseded = !ReferenceEquals(_statusCts, cts);
-            if (superseded)
-                cts.Dispose();
-        }
-    }
-
     // Rebuilds the gallery from the wallpapers folder, newest first. GalleryItem objects are
     // created synchronously; thumbnails are loaded asynchronously in the background.
+    // Opening the Gallery tab passes ActionStart.ByItself: its count is not the result of
+    // anything the person asked for, so it leaves a failure on the status bar. The Refresh button
+    // passes nothing.
     [RelayCommand]
-    private async Task LoadGallery()
+    private async Task LoadGallery(ActionStart? opened)
     {
+        var started = opened ?? ActionStart.Now();
         try
         {
             var listing = await _library.ListGalleryAsync();
             if (!listing.FolderFound)
             {
-                await ShowTransientStatusAsync("✗ Wallpapers folder not configured or not found.");
+                Status.ShowFailure(GalleryFolderNotFoundText);
                 return;
             }
 
@@ -870,24 +804,28 @@ public partial class WallpaperConfigViewModel : ObservableObject
                 }
             });
 
+            // An earlier listing's failure is no longer true
+            Status.Clear(GalleryFolderNotFoundText);
+            Status.Clear(FailureSentences.GalleryNotListedCheckFolder);
             var count = listing.Pictures.Count;
-            await ShowTransientStatusAsync($"✓ {count} image{(count == 1 ? "" : "s")} loaded.");
+            Status.Show($"{count} image{(count == 1 ? "" : "s")} loaded.", StatusTone.Success, started);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Listing the pictures failed.");
-            await ShowTransientStatusAsync(Failed(FailureSentences.GalleryNotListedCheckFolder));
+            Status.ShowFailure(FailureSentences.GalleryNotListedCheckFolder);
         }
     }
 
     private async Task GallerySetAsCurrent(GalleryItem item)
     {
+        var started = ActionStart.Now();
         if (_switchWallpaper is null)
         {
-            await ShowTransientStatusAsync("✗ Wallpaper switcher not available.");
+            Status.ShowFailure("Wallpaper switcher not available.");
             return;
         }
-        StatusMessage = "Switching wallpaper...";
+        Status.Show("Switching wallpaper...", StatusTone.Neutral, started, hold: true);
         string? result;
         try
         {
@@ -898,19 +836,19 @@ public partial class WallpaperConfigViewModel : ObservableObject
             // A refused or unreadable wallpaper leaves the current one in place; one that only
             // could not be saved is on the desktop, and the sentence says so
             _logger.LogError(ex, "Setting {Path} as the wallpaper failed.", item.FilePath);
-            await ShowTransientStatusAsync(Failed(FailureSentences.WallpaperChange(ex)));
+            Status.ShowFailure(FailureSentences.WallpaperChange(ex));
             return;
         }
         if (result is null)
         {
-            await ShowTransientStatusAsync("✗ Wallpaper file not found.");
+            Status.ShowFailure("Wallpaper file not found.");
             return;
         }
         CurrentWallpaperPath = result;
         CurrentWallpaperName = GetDisplayName(result);
         RefreshPreviewImage();
         RefreshFavoriteState();
-        await ShowTransientStatusAsync($"✓ Switched to: {CurrentWallpaperName}");
+        Status.Show($"Switched to: {CurrentWallpaperName}", StatusTone.Success, started);
     }
 
     // Toggles a gallery item's favorite state, as its heart shows it, and mirrors the change in
@@ -918,11 +856,14 @@ public partial class WallpaperConfigViewModel : ObservableObject
     // if the toggled item happens to be the active wallpaper.
     private async Task GalleryToggleFavorite(GalleryItem item)
     {
+        var started = ActionStart.Now();
         var makeFavorite = !item.IsFavorite;
         try
         {
             var favoriteCount = await _library.SetFavoriteAsync(item.FilePath, makeFavorite);
             item.IsFavorite = makeFavorite;
+            // The card's heart is the confirmation, and so is the ban's button below
+            Status.ActionWorked(started);
             var isCurrent = CurrentWallpaperPath.Equals(item.FilePath, StringComparison.OrdinalIgnoreCase);
             if (!makeFavorite)
             {
@@ -942,22 +883,24 @@ public partial class WallpaperConfigViewModel : ObservableObject
         catch (Exception ex)
         {
             _logger.LogError(ex, "Updating favorites for {Path} failed.", item.FilePath);
-            await ShowTransientStatusAsync(Failed(FailureSentences.FavoriteNotSaved(makeFavorite)));
+            Status.ShowFailure(FailureSentences.FavoriteNotSaved(makeFavorite));
         }
     }
 
     private async Task GalleryToggleBan(GalleryItem item)
     {
+        var started = ActionStart.Now();
         var ban = !item.IsBanned;
         try
         {
             await _library.SetBannedAsync(item.FilePath, ban);
             item.IsBanned = ban;
+            Status.ActionWorked(started);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Updating the ban list for {Path} failed.", item.FilePath);
-            await ShowTransientStatusAsync(Failed(FailureSentences.BanNotSaved(ban)));
+            Status.ShowFailure(FailureSentences.BanNotSaved(ban));
         }
     }
 
@@ -966,6 +909,7 @@ public partial class WallpaperConfigViewModel : ObservableObject
     // next available image so the desktop is never left showing a file that no longer exists.
     private async Task GalleryDelete(GalleryItem item)
     {
+        var started = ActionStart.Now();
         try
         {
             var outcome = await Task.Run(() => _library.DeleteAsync(item.FilePath));
@@ -985,7 +929,7 @@ public partial class WallpaperConfigViewModel : ObservableObject
                     RefreshPreviewImage();
                     RefreshFavoriteState();
                     RemoveGalleryItem(item.FilePath);
-                    await ShowTransientStatusAsync($"✓ Deleted and switched to: {CurrentWallpaperName}");
+                    Status.Show($"Deleted and switched to: {CurrentWallpaperName}", StatusTone.Success, started);
                     return;
                 }
 
@@ -996,12 +940,12 @@ public partial class WallpaperConfigViewModel : ObservableObject
             }
 
             RemoveGalleryItem(item.FilePath);
-            await ShowTransientStatusAsync("✓ Wallpaper deleted.");
+            Status.Show("Wallpaper deleted.", StatusTone.Success, started);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Deleting {Path} failed.", item.FilePath);
-            await ShowTransientStatusAsync(Failed(FailureSentences.WallpaperDelete(ex)));
+            Status.ShowFailure(FailureSentences.WallpaperDelete(ex));
         }
     }
 }

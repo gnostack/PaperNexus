@@ -184,6 +184,7 @@ public partial class App : Application
         var nextItem = new NativeMenuItem { Header = "Next Wallpaper", Icon = CreatePlayIcon() };
         nextItem.Click += async (_, _) =>
         {
+            var started = ActionStart.Now();
             try
             {
                 var switcher = _backgroundHost?.Services.GetService<ISwitchWallpaper>();
@@ -202,15 +203,13 @@ public partial class App : Application
                 }
                 if (next is null)
                     Logger?.LogWarning("Tray 'Next Wallpaper' failed: no wallpapers available after download retry.");
+                else
+                    await TellWindowAsync(status => status.ActionWorked(started));
             }
             catch (Exception ex)
             {
                 Logger?.LogError(ex, "Error switching wallpaper from tray.");
-                await Dispatcher.UIThread.InvokeAsync(() =>
-                {
-                    if (_mainWindow?.DataContext is WallpaperConfigViewModel vm)
-                        _ = vm.ShowTransientStatusAsync("✗ " + FailureSentences.WallpaperChange(ex));
-                });
+                await TellWindowAsync(status => status.ShowFailure(FailureSentences.WallpaperChange(ex)));
             }
         };
         menu.Items.Add(nextItem);
@@ -218,6 +217,7 @@ public partial class App : Application
         var randomItem = new NativeMenuItem { Header = "Random Wallpaper", Icon = CreateDiceIcon() };
         randomItem.Click += async (_, _) =>
         {
+            var started = ActionStart.Now();
             try
             {
                 var switcher = _backgroundHost?.Services.GetService<ISwitchWallpaper>();
@@ -236,15 +236,13 @@ public partial class App : Application
                 }
                 if (next is null)
                     Logger?.LogWarning("Tray 'Random Wallpaper' failed: no wallpapers available after download retry.");
+                else
+                    await TellWindowAsync(status => status.ActionWorked(started));
             }
             catch (Exception ex)
             {
                 Logger?.LogError(ex, "Error switching to random wallpaper from tray.");
-                await Dispatcher.UIThread.InvokeAsync(() =>
-                {
-                    if (_mainWindow?.DataContext is WallpaperConfigViewModel vm)
-                        _ = vm.ShowTransientStatusAsync("✗ " + FailureSentences.WallpaperChange(ex));
-                });
+                await TellWindowAsync(status => status.ShowFailure(FailureSentences.WallpaperChange(ex)));
             }
         };
         menu.Items.Add(randomItem);
@@ -264,6 +262,16 @@ public partial class App : Application
         _trayIcon.Clicked += (_, _) => ShowMainWindow();
 
         TrayIcon.SetIcons(this, [_trayIcon]);
+    }
+
+    // Hands the settings window's status bar what a tray item came to, when the window is open.
+    private async Task TellWindowAsync(Action<StatusLine> tell)
+    {
+        await Dispatcher.UIThread.InvokeAsync(() =>
+        {
+            if (_mainWindow?.DataContext is WallpaperConfigViewModel vm)
+                tell(vm.Status);
+        });
     }
 
     // Ensures the settings window is created if needed, then brings it to the foreground.
